@@ -135,7 +135,9 @@
       bots: [],
       lootDrops: [],
       lastDamageTime: 0,
-      lastAttackTime: 0
+      lastAttackTime: 0,
+      damageFlash: 0,
+      attackEffect: null
     };
 
     function spawnBots() {
@@ -158,6 +160,8 @@
       world.extraction.active = false;
       world.lastDamageTime = 0;
       world.lastAttackTime = 0;
+      world.damageFlash = 0;
+      world.attackEffect = null;
       spawnBots();
     }
 
@@ -206,17 +210,41 @@
     canvas.addEventListener("touchend", endJoy, { passive: true });
     canvas.addEventListener("touchcancel", endJoy, { passive: true });
 
-    // Быстрый удар по ближайшему боту при тапе в правой половине экрана
+    // Быстрый удар по ближайшему боту при тапе в правой половине экрана + эффект удара
     canvas.addEventListener("pointerdown", (e) => {
       if (raidState.finished) return;
       const now = performance.now();
       if (e.clientX >= canvas.width * 0.55 && now - world.lastAttackTime > 300) {
         world.lastAttackTime = now;
+
+        world.attackEffect = {
+          x1: world.player.x,
+          y1: world.player.y,
+          x2: world.player.x,
+          y2: world.player.y,
+          until: now + 130,
+          hit: false
+        };
+
         for (const bot of world.bots) {
           if (!bot.alive) continue;
-          const d = Math.hypot(bot.x - world.player.x, bot.y - world.player.y);
+          const dx = bot.x - world.player.x;
+          const dy = bot.y - world.player.y;
+          const d = Math.hypot(dx, dy) || 1;
           if (d <= 140) {
             bot.hp -= 30;
+            bot.x += (dx / d) * 18;
+            bot.y += (dy / d) * 18;
+
+            world.attackEffect = {
+              x1: world.player.x,
+              y1: world.player.y,
+              x2: bot.x,
+              y2: bot.y,
+              until: now + 160,
+              hit: true
+            };
+
             if (bot.hp <= 0) {
               bot.hp = 0;
               bot.alive = false;
@@ -291,6 +319,10 @@
 
       const { w, h } = syncSize();
       if (w > 0 && h > 0) {
+        if (world.damageFlash > 0) {
+          world.damageFlash = Math.max(0, world.damageFlash - dt * 5.5);
+        }
+
         if (!raidState.finished) {
           const p = world.player;
           p.x = Math.max(p.r, Math.min(w - p.r, p.x + joy.dx * p.speed * dt));
@@ -306,6 +338,7 @@
 
             if (dist <= p.r + bot.r && now - world.lastDamageTime > 800) {
               world.lastDamageTime = now;
+              world.damageFlash = 1;
               p.hp = Math.max(0, p.hp - 25);
             }
           }
@@ -391,10 +424,53 @@
         ctx.arc(world.player.x, world.player.y, world.player.r, 0, Math.PI * 2);
         ctx.fill();
 
-        // HUD
+        // Эффект атаки
+        if (world.attackEffect && now < world.attackEffect.until) {
+          const fx = world.attackEffect;
+          const alpha = Math.max(0, (fx.until - now) / 160);
+
+          ctx.beginPath();
+          ctx.arc(fx.x1, fx.y1, world.player.r + (1 - alpha) * 28, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 224, 102, ${(alpha * 0.7).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          if (fx.hit) {
+            ctx.beginPath();
+            ctx.moveTo(fx.x1, fx.y1);
+            ctx.lineTo(fx.x2, fx.y2);
+            ctx.strokeStyle = `rgba(255, 240, 150, ${(alpha * 0.95).toFixed(2)})`;
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(fx.x2, fx.y2, 12, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 190, 60, ${(alpha * 0.85).toFixed(2)})`;
+            ctx.fill();
+          }
+        }
+
+        // Вспышка урона
+        if (world.damageFlash > 0) {
+          ctx.fillStyle = `rgba(224, 50, 50, ${(world.damageFlash * 0.28).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // HUD: HP-бар + счётчики
+        const hpRatio = Math.max(0, Math.min(1, world.player.hp / 100));
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fillRect(20, 16, 150, 22);
+        ctx.fillStyle = hpRatio > 0.5 ? "#3ad67a" : hpRatio > 0.25 ? "#f2c300" : "#e04848";
+        ctx.fillRect(20, 16, 150 * hpRatio, 22);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 16, 150, 22);
+
         ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px system-ui, sans-serif";
+        ctx.fillText(`HP ${world.player.hp}`, 28, 32);
+
         ctx.font = "bold 18px system-ui, sans-serif";
-        ctx.fillText(`HP: ${world.player.hp}`, 20, 34);
         ctx.fillText(`Лут: ${raidState.loot}`, w * 0.36, 34);
         ctx.fillText(`Убито: ${raidState.kills}`, w * 0.54, 34);
 
