@@ -19,11 +19,9 @@
     }
 
     #game-canvas {
-      position: fixed;
-      inset: 0;
       display: block;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
     }
 
     #fire-btn {
@@ -141,4 +139,314 @@
       showErr(`ERR: ${e.message} @ ${e.lineno || 0}`);
     });
     window.addEventListener("unhandledrejection", (e) => {
+      const msg = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+      showErr(`PROMISE ERR: ${msg}`);
+    });
+
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const fireBtn = document.getElementById("fire-btn");
+
+    function syncSize() {
+      const w = canvas.clientWidth || window.innerWidth || 800;
+      const h = canvas.clientHeight || window.innerHeight || 480;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      return { w, h };
+    }
+
+    const raidState = {
+      finished: false,
+      outcome: "NONE",
+      hp: 100,
+      loot: 0,
+      kills: 0,
+      wave: 1
+    };
+
+    const world = {
+      player: { x: 120, y: 240, r: 18, hp: 100, speed: 250, aimX: 1, aimY: 0 },
+      extraction: { x: 680, y: 240, r: 66, duration: 3.0, progress: 0, active: false },
+      bots: [],
+      boss: null,
+      bullets: [],
+      enemyBullets: [],
+      lootDrops: [],
+      lastDamageTime: 0,
+      lastShotTime: 0,
+      damageFlash: 0,
+      hitMarker: null,
+      waveCooldown: 0,
+      waveBannerUntil: 0,
+      nextBotId: 1
+    };
+
+    function pickSafeSpawn(w, h) {
+      const candidates = [
+        { x: w * 0.52, y: h * 0.25 },
+        { x: w * 0.72, y: h * 0.30 },
+        { x: w * 0.55, y: h * 0.76 },
+        { x: w * 0.80, y: h * 0.72 },
+        { x: w * 0.35, y: h * 0.82 }
+      ];
+      for (const pt of candidates) {
+        if (Math.hypot(pt.x - world.player.x, pt.y - world.player.y) > 170) {
+          return pt;
+        }
+      }
+      return { x: Math.max(80, w - 90), y: h * 0.5 };
+    }
+
+    function getTriangleVertices(boss) {
+      const verts = [];
+      for (let i = 0; i < 3; i++) {
+        const angle = boss.angle + (i * Math.PI * 2) / 3;
+        verts.push({
+          x: boss.x + Math.cos(angle) * boss.r,
+          y: boss.y + Math.sin(angle) * boss.r,
+          angle
+        });
+      }
+      return verts;
+    }
+
+    function fireBossCorners(boss) {
+      const verts = getTriangleVertices(boss);
+      const speed = 260;
+      for (const v of verts) {
+        world.enemyBullets.push({
+          x: v.x,
+          y: v.y,
+          vx: Math.cos(v.angle) * speed,
+          vy: Math.sin(v.angle) * speed,
+          r: 7,
+          damage: 20,
+          life: 3.2
+        });
+      }
+    }
+
+    function spawnWave(waveNum, now = performance.now()) {
+      const { w, h } = syncSize();
+      world.bots = [];
+      world.boss = null;
+
+      if (waveNum % 5 === 0) {
+        const tier = Math.floor(waveNum / 5);
+        const maxHp = 360 + (tier - 1) * 180;
+        world.boss = {
+          x: Math.max(240, w * 0.72),
+          y: h * 0.5,
+          r: 40,
+          hp: maxHp,
+          maxHp,
+          alive: true,
+          angle: 0,
+          fireTimer: 3.0,
+          fireInterval: 3.0,
+          lootDropped: false,
+          lootValue: 900 + (tier - 1) * 350
+        };
+      } else {
+        const count = Math.min(5, 1 + waveNum);
+        const hp = 60 + (waveNum - 1) * 15;
+        const lootValue = Math.min(450, 250 + (waveNum - 1) * 50);
+
+        for (let i = 0; i < count; i++) {
+          const pt = pickSafeSpawn(w, h);
+          const jitterX = ((i % 2 === 0 ? -1 : 1) * 28);
+          const jitterY = (i - (count - 1) / 2) * 36;
+          world.bots.push({
+            id: world.nextBotId++,
+            x: Math.max(40, Math.min(w - 40, pt.x + jitterX)),
+            y: Math.max(40, Math.min(h - 40, pt.y + jitterY)),
+            r: 18,
+            hp,
+            alive: true,
+            lootDropped: false,
+            lootValue
+          });
+        }
+      }
+      world.waveBannerUntil = now + 1600;
+    }
+
+    function resetEntitiesForRaid() {
+      const { w, h } = syncSize();
+      world.extraction.x = Math.max(140, w - 120);
+      world.extraction.y = h * 0.5;
+      world.player.x = 120;
+      world.player.y = h * 0.5;
+      world.player.hp = 100;
+      world.player.aimX = 1;
+      world.player.aimY = 0;
+      world.extraction.progress = 0;
+      world.extraction.active = false;
+      world.bullets = [];
+      world.enemyBullets = [];
+      world.lootDrops = [];
+      world.boss = null;
+      world.lastDamageTime = 0;
+      world.lastShotTime = 0;
+      world.damageFlash = 0;
+      world.hitMarker = null;
+      world.waveCooldown = 0;
+      world.nextBotId = 1;
+      raidState.wave = 1;
+      fireBtn.disabled = false;
+      spawnWave(1);
+    }
+
+    resetEntitiesForRaid();
+
+    // Левый стик для движения
+    const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
+    canvas.addEventListener("touchstart", (e) => {
+      if (raidState.finished) return;
+      const t = e.changedTouches[0];
+      if (!joy.active && t.clientX < canvas.width * 0.65) {
+        joy.active = true;
+        joy.id = t.identifier;
+        joy.ox = t.clientX;
+        joy.oy = t.clientY;
+        joy.dx = 0;
+        joy.dy = 0;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (!joy.active || raidState.finished) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) {
+          const vx = t.clientX - joy.ox;
+          const vy = t.clientY - joy.oy;
+          const len = Math.hypot(vx, vy) || 1;
+          const maxR = 65;
+          const c = Math.min(len, maxR);
+          joy.dx = (vx / len) * (c / maxR);
+          joy.dy = (vy / len) * (c / maxR);
+          if (len > 8) {
+            world.player.aimX = vx / len;
+            world.player.aimY = vy / len;
+          }
+        }
+      }
+    }, { passive: true });
+
+    function endJoy(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) {
+          joy.active = false;
+          joy.id = null;
+          joy.dx = 0;
+          joy.dy = 0;
+        }
+      }
+    }
+    canvas.addEventListener("touchend", endJoy, { passive: true });
+    canvas.addEventListener("touchcancel", endJoy, { passive: true });
+
+    // Кнопка ОГОНЬ (поддержка удержания)
+    let firing = false;
+    function setFiring(state) {
+      firing = state && !raidState.finished;
+      fireBtn.classList.toggle("active", firing);
+    }
+
+    fireBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      setFiring(true);
+      tryFire(performance.now());
+    });
+    window.addEventListener("pointerup", () => setFiring(false));
+    window.addEventListener("pointercancel", () => setFiring(false));
+
+    function findNearestTarget() {
+      let best = null;
+      let bestDist = Infinity;
+      for (const bot of world.bots) {
+        if (!bot.alive) continue;
+        const d = Math.hypot(bot.x - world.player.x, bot.y - world.player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = bot;
+        }
+      }
+      if (world.boss && world.boss.alive) {
+        const d = Math.hypot(world.boss.x - world.player.x, world.boss.y - world.player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = world.boss;
+        }
+      }
+      return best;
+    }
+
+    function tryFire(now) {
+      if (raidState.finished) return;
+      if (now - world.lastShotTime < 220) return;
+      world.lastShotTime = now;
+
+      const p = world.player;
+      const target = findNearestTarget();
+      let dirX = p.aimX;
+      let dirY = p.aimY;
+
+      if (target) {
+        const dx = target.x - p.x;
+        const dy = target.y - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dirX = dx / len;
+        dirY = dy / len;
+        p.aimX = dirX;
+        p.aimY = dirY;
+      }
+
+      const speed = 640;
+      world.bullets.push({
+        x: p.x + dirX * (p.r + 6),
+        y: p.y + dirY * (p.r + 6),
+        vx: dirX * speed,
+        vy: dirY * speed,
+        r: 5,
+        damage: 30,
+        life: 1.1
+      });
+    }
+
+    function finishRaid(outcome) {
+      if (raidState.finished) return;
+      raidState.finished = true;
+      raidState.outcome = outcome;
+      firing = false;
+      fireBtn.classList.remove("active");
+      fireBtn.disabled = true;
+      world.extraction.active = false;
+
+      const isWin = outcome === "EXTRACTED";
+      const extractedLoot = isWin
+        ? Math.max(0, raidState.loot)
+        : Math.floor(Math.max(0, raidState.loot) * 0.25);
+      const hpLeft = isWin ? Math.max(0, world.player.hp) : 0;
+
+      const payload = { outcome, extractedLoot, kills: raidState.kills, hpLeft, wave: raidState.wave };
+      if (window.AndroidRaid && typeof window.AndroidRaid.onRaidFinished === "function") {
+        try { window.AndroidRaid.onRaidFinished(JSON.stringify(payload)); } catch (_) {}
+      }
+
+      let stash = extractedLoot;
+      if (window.AndroidRaid && typeof window.AndroidRaid.getStashLoot === "function") {
+        try { stash = window.AndroidRaid.getStashLoot(); } catch (_) {}
+      }
+
+      const titleEl = document.getElementById("raid-summary-title");
+      titleEl.textContent = isWin ? "ЭВАКУАЦИЯ УСПЕШНА" : "РЕЙД ПРОВАЛЕН";
+      titleEl.className = isWin ? "raid-win" : "raid-lose";
+
+      document.getElementById("sum-loot").textContent = extractedLoot;
+      document.getElementById("sum-kills").textContent = raidState.kills;
+      document.getElementById("sum-hp").textContent = hpLeft;
+      document.getElementById("sum-stash").textContent = stash;
+
+      const btn = document.getElementById("new-raid-btn");
       
