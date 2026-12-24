@@ -18,7 +18,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses:Setup Gradle. android-actions/setup-android@v3
+        uses: Setup Gradle. android-actions/setup-android@v3
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
