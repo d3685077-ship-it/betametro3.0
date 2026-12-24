@@ -1,19 +1,381 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>betametro 0.4</title>
   <style>
-    body { margin: 0; background: #111; color: #0f0; font: 20px sans-serif; padding: 24px; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f1722;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #raid-summary-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 20, 0.85);
+      z-index: 9999;
+    }
+
+    #raid-summary-card {
+      width: min(84vw, 440px);
+      padding: 24px;
+      border-radius: 18px;
+      background: #181e28;
+      border: 2px solid #506076;
+      color: #fff;
+      text-align: center;
+    }
+
+    #raid-summary-title {
+      margin: 0 0 14px;
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .raid-win { color: #5ce88a; }
+    .raid-lose { color: #f05c5c; }
+    .raid-row { margin: 8px 0; font-size: 18px; }
+
+    #new-raid-btn {
+      margin-top: 18px;
+      width: 100%;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      background: #2e9e5b;
+    }
+
+    #js-error-box {
+      display: none;
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 100000;
+      padding: 12px;
+      border-radius: 10px;
+      background: #261014;
+      color: #ff9aa2;
+      border: 1px solid #c44a4a;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
-  <div id="out">WEBVIEW OK</div>
+  <canvas id="game-canvas"></canvas>
+  <pre id="js-error-box"></pre>
+
+  <div id="raid-summary-overlay">
+    <div id="raid-summary-card">
+      <h2 id="raid-summary-title"></h2>
+      <div class="raid-row">Вынесено лута: <strong id="sum-loot">0</strong></div>
+      <div class="raid-row">Убито ботов: <strong id="sum-kills">0</strong></div>
+      <div class="raid-row">Остаток HP: <strong id="sum-hp">0</strong></div>
+      <div class="raid-row">Общий схрон: <strong id="sum-stash">0</strong></div>
+      <button id="new-raid-btn" type="button">Новый рейд</button>
+    </div>
+  </div>
+
   <script>
+    const errBox = document.getElementById("js-error-box");
+    function showErr(text) {
+      if (!errBox) return;
+      errBox.style.display = "block";
+      errBox.textContent = text;
+    }
     window.addEventListener("error", (e) => {
-      document.getElementById("out").textContent = "ERR: " + e.message + " @" + e.lineno;
+      showErr(`ERR: ${e.message} @ ${e.lineno || 0}`);
     });
-    document.getElementById("out").textContent += " | bridge=" + (!!window.AndroidRaid);
+
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function syncSize() {
+      const w = canvas.clientWidth || window.innerWidth || 800;
+      const h = canvas.clientHeight || window.innerHeight || 480;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      return { w, h };
+    }
+
+    const raidState = {
+      finished: false,
+      outcome: "NONE",
+      hp: 100,
+      loot: 0,
+      kills: 0
+    };
+
+    const world = {
+      player: { x: 120, y: 240, r: 18, hp: 100, speed: 250 },
+      extraction: { x: 680, y: 240, r: 66 },
+      bots: [],
+      lootDrops: [],
+      lastDamageTime: 0,
+      lastAttackTime: 0
+    };
+
+    function spawnBots() {
+      const { w, h } = syncSize();
+      world.extraction.x = Math.max(140, w - 120);
+      world.extraction.y = h * 0.5;
+      world.bots = [
+        { id: 1, x: w * 0.52, y: h * 0.35, r: 18, hp: 60, alive: true, lootDropped: false, lootValue: 250 },
+        { id: 2, x: w * 0.65, y: h * 0.72, r: 18, hp: 60, alive: true, lootDropped: false, lootValue: 250 }
+      ];
+      world.lootDrops = [];
+    }
+
+    function resetEntitiesForRaid() {
+      const { h } = syncSize();
+      world.player.x = 120;
+      world.player.y = h * 0.5;
+      world.player.hp = 100;
+      world.lastDamageTime = 0;
+      world.lastAttackTime = 0;
+      spawnBots();
+    }
+
+    resetEntitiesForRaid();
+
+    // Левый стик для движения
+    const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
+    canvas.addEventListener("touchstart", (e) => {
+      if (raidState.finished) return;
+      const t = e.changedTouches[0];
+      if (!joy.active && t.clientX < canvas.width * 0.55) {
+        joy.active = true;
+        joy.id = t.identifier;
+        joy.ox = t.clientX;
+        joy.oy = t.clientY;
+        joy.dx = 0;
+        joy.dy = 0;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (!joy.active || raidState.finished) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) {
+          const vx = t.clientX - joy.ox;
+          const vy = t.clientY - joy.oy;
+          const len = Math.hypot(vx, vy) || 1;
+          const maxR = 65;
+          const c = Math.min(len, maxR);
+          joy.dx = (vx / len) * (c / maxR);
+          joy.dy = (vy / len) * (c / maxR);
+        }
+      }
+    }, { passive: true });
+
+    function endJoy(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) {
+          joy.active = false;
+          joy.id = null;
+          joy.dx = 0;
+          joy.dy = 0;
+        }
+      }
+    }
+    canvas.addEventListener("touchend", endJoy, { passive: true });
+    canvas.addEventListener("touchcancel", endJoy, { passive: true });
+
+    // Быстрый удар по ближайшему боту при тапе в правой половине экрана
+    canvas.addEventListener("pointerdown", (e) => {
+      if (raidState.finished) return;
+      const now = performance.now();
+      if (e.clientX >= canvas.width * 0.55 && now - world.lastAttackTime > 300) {
+        world.lastAttackTime = now;
+        for (const bot of world.bots) {
+          if (!bot.alive) continue;
+          const d = Math.hypot(bot.x - world.player.x, bot.y - world.player.y);
+          if (d <= 140) {
+            bot.hp -= 30;
+            if (bot.hp <= 0) {
+              bot.hp = 0;
+              bot.alive = false;
+              raidState.kills += 1;
+              if (!bot.lootDropped) {
+                bot.lootDropped = true;
+                world.lootDrops.push({ x: bot.x, y: bot.y, size: 24, value: bot.lootValue });
+              }
+            }
+            break;
+          }
+        }
+      }
+    });
+
+    function finishRaid(outcome) {
+      if (raidState.finished) return;
+      raidState.finished = true;
+      raidState.outcome = outcome;
+
+      const isWin = outcome === "EXTRACTED";
+      const extractedLoot = isWin
+        ? Math.max(0, raidState.loot)
+        : Math.floor(Math.max(0, raidState.loot) * 0.25);
+      const hpLeft = isWin ? Math.max(0, world.player.hp) : 0;
+
+      const payload = { outcome, extractedLoot, kills: raidState.kills, hpLeft };
+      if (window.AndroidRaid && typeof window.AndroidRaid.onRaidFinished === "function") {
+        try { window.AndroidRaid.onRaidFinished(JSON.stringify(payload)); } catch (_) {}
+      }
+
+      let stash = extractedLoot;
+      if (window.AndroidRaid && typeof window.AndroidRaid.getStashLoot === "function") {
+        try { stash = window.AndroidRaid.getStashLoot(); } catch (_) {}
+      }
+
+      const titleEl = document.getElementById("raid-summary-title");
+      titleEl.textContent = isWin ? "ЭВАКУАЦИЯ УСПЕШНА" : "РЕЙД ПРОВАЛЕН";
+      titleEl.className = isWin ? "raid-win" : "raid-lose";
+
+      document.getElementById("sum-loot").textContent = extractedLoot;
+      document.getElementById("sum-kills").textContent = raidState.kills;
+      document.getElementById("sum-hp").textContent = hpLeft;
+      document.getElementById("sum-stash").textContent = stash;
+
+      const btn = document.getElementById("new-raid-btn");
+      btn.style.background = isWin ? "#2e9e5b" : "#c44a4a";
+
+      document.getElementById("raid-summary-overlay").style.display = "flex";
+    }
+
+    function startNewRaid() {
+      raidState.finished = false;
+      raidState.outcome = "NONE";
+      raidState.hp = 100;
+      raidState.loot = 0;
+      raidState.kills = 0;
+      joy.active = false;
+      joy.dx = 0;
+      joy.dy = 0;
+
+      resetEntitiesForRaid();
+      document.getElementById("raid-summary-overlay").style.display = "none";
+    }
+    document.getElementById("new-raid-btn").addEventListener("click", startNewRaid);
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      const { w, h } = syncSize();
+      if (w > 0 && h > 0) {
+        if (!raidState.finished) {
+          const p = world.player;
+          p.x = Math.max(p.r, Math.min(w - p.r, p.x + joy.dx * p.speed * dt));
+          p.y = Math.max(p.r, Math.min(h - p.r, p.y + joy.dy * p.speed * dt));
+
+          for (const bot of world.bots) {
+            if (!bot.alive) continue;
+            const dx = p.x - bot.x;
+            const dy = p.y - bot.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            bot.x += (dx / dist) * 90 * dt;
+            bot.y += (dy / dist) * 90 * dt;
+
+            if (dist <= p.r + bot.r && now - world.lastDamageTime > 800) {
+              world.lastDamageTime = now;
+              p.hp = Math.max(0, p.hp - 25);
+            }
+          }
+
+          for (let i = world.lootDrops.length - 1; i >= 0; i--) {
+            const drop = world.lootDrops[i];
+            if (Math.hypot(p.x - drop.x, p.y - drop.y) <= p.r + drop.size) {
+              raidState.loot += drop.value;
+              world.lootDrops.splice(i, 1);
+            }
+          }
+
+          raidState.hp = p.hp;
+          if (p.hp <= 0) {
+            finishRaid("DEAD");
+          } else if (Math.hypot(p.x - world.extraction.x, p.y - world.extraction.y) <= world.extraction.r + p.r) {
+            finishRaid("EXTRACTED");
+          }
+        }
+
+        ctx.fillStyle = "#0f1722";
+        ctx.fillRect(0, 0, w, h);
+
+        // Зона эвакуации
+        ctx.beginPath();
+        ctx.arc(world.extraction.x, world.extraction.y, world.extraction.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(46, 158, 91, 0.22)";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#3ad67a";
+        ctx.stroke();
+
+        // Лут
+        ctx.fillStyle = "#f2c300";
+        for (const drop of world.lootDrops) {
+          ctx.fillRect(drop.x - drop.size / 2, drop.y - drop.size / 2, drop.size, drop.size);
+        }
+
+        // Боты
+        ctx.fillStyle = "#e04848";
+        for (const bot of world.bots) {
+          if (!bot.alive) continue;
+          ctx.beginPath();
+          ctx.arc(bot.x, bot.y, bot.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Игрок
+        ctx.fillStyle = "#3898ff";
+        ctx.beginPath();
+        ctx.arc(world.player.x, world.player.y, world.player.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // HUD
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 18px system-ui, sans-serif";
+        ctx.fillText(`HP: ${world.player.hp}`, 20, 34);
+        ctx.fillText(`Лут: ${raidState.loot}`, w * 0.42, 34);
+        ctx.fillText(`Убито: ${raidState.kills}`, w * 0.63, 34);
+        ctx.fillText(raidState.finished ? `Итог: ${raidState.outcome}` : "В рейде", w - 150, 34);
+
+        if (joy.active) {
+          ctx.beginPath();
+          ctx.arc(joy.ox, joy.oy, 55, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255,255,255,0.25)";
+          ctx.stroke();
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
