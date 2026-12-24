@@ -1,196 +1,75 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Metro Royale</title>
-  <style>
-    * { box-sizing: border-box; touch-action: none; user-select: none; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #0b0f14; color: #e8eef5;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-    canvas { display: block; width: 100vw; height: 100vh; }
-    #hud {
-      position: fixed; top: 10px; left: 12px; right: 12px;
-      display: flex; justify-content: space-between; pointer-events: none;
-      font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000;
-    }
-    .pad {
-      position: fixed; bottom: 18px; width: 120px; height: 120px;
-      border-radius: 50%; background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.18);
-    }
-    #movePad { left: 20px; }
-    #fireBtn {
-      right: 24px; bottom: 28px; width: 96px; height: 96px;
-      border-radius: 50%; background: rgba(220, 60, 60, 0.35);
-      border: 2px solid rgba(255, 110, 110, 0.8);
-      color: #fff; font-weight: 700; font-size: 15px;
-    }
-  </style>
-</head>
-<body>
-  <div id="hud">
-    <div>HP: <span id="hp">100</span></div>
-    <div>Лут: <span id="loot">0</span></div>
-    <div>Эвакуация: <span id="zone">Жди...</span></div>
-  </div>
-  <div id="movePad" class="pad"></div>
-  <button id="fireBtn">ОГОНЬ</button>
-  <canvas id="game"></canvas>
-
-  <script>
-    const canvas = document.getElementById('game');
-    const ctx = canvas.getContext('2d');
-    const hpEl = document.getElementById('hp');
-    const lootEl = document.getElementById('loot');
-    const zoneEl = document.getElementById('zone');
-    const movePad = document.getElementById('movePad');
-    const fireBtn = document.getElementById('fireBtn');
-
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
-    const player = { x: 200, y: 200, r: 16, hp: 100, loot: 0, vx: 0, vy: 0 };
-    const bullets = [];
-    const enemies = [
-      { x: 520, y: 220, r: 16, hp: 40 },
-      { x: 640, y: 380, r: 16, hp: 40 }
-    ];
-    const crates = [
-      { x: 360, y: 150, taken: false },
-      { x: 480, y: 340, taken: false }
-    ];
-    const extract = { x: 740, y: 180, r: 55 };
-
-    let joyId = null, joyOrigin = { x: 0, y: 0 }, firing = false;
-
-    movePad.addEventListener('touchstart', e => {
-      const t = e.changedTouches[0];
-      joyId = t.identifier;
-      joyOrigin = { x: t.clientX, y: t.clientY };
-    }, { passive: true });
-
-    movePad.addEventListener('touchmove', e => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyId) {
-          const dx = t.clientX - joyOrigin.x;
-          const dy = t.clientY - joyOrigin.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const speed = Math.min(len / 40, 1) * 3.5;
-          player.vx = (dx / len) * speed;
-          player.vy = (dy / len) * speed;
-        }
-      }
-    }, { passive: true });
-
-    const endJoy = e => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyId) { joyId = null; player.vx = 0; player.vy = 0; }
-      }
+<script>
+  (function () {
+    // Пытаемся подхватить существующие переменные игры, если они уже объявлены
+    const getGameHp = () => {
+      if (typeof player !== "undefined" && typeof player.hp === "number") return player.hp;
+      if (typeof hp === "number") return hp;
+      return raidState.hp;
     };
-    movePad.addEventListener('touchend', endJoy);
-    movePad.addEventListener('touchcancel', endJoy);
 
-    fireBtn.addEventListener('touchstart', () => firing = true, { passive: true });
-    fireBtn.addEventListener('touchend', () => firing = false);
-    fireBtn.addEventListener('touchcancel', () => firing = false);
+    const getGameLoot = () => {
+      if (typeof lootTotal === "number") return lootTotal;
+      if (typeof loot === "number") return loot;
+      return raidState.loot;
+    };
 
-    let lastShot = 0;
-    function shoot() {
-      const now = performance.now();
-      if (now - lastShot < 220) return;
-      lastShot = now;
-      let target = enemies[0];
-      let best = Infinity;
-      for (const en of enemies) {
-        if (en.hp <= 0) continue;
-        const d = Math.hypot(en.x - player.x, en.y - player.y);
-        if (d < best) { best = d; target = en; }
+    const getGameKills = () => {
+      if (typeof killsCount === "number") return killsCount;
+      if (typeof kills === "number") return kills;
+      return raidState.kills;
+    };
+
+    const isInExtraction = () => {
+      if (typeof playerInExtractionZone === "boolean") return playerInExtractionZone;
+      if (typeof isExtracted === "boolean") return isExtracted;
+      return false;
+    };
+
+    // Синхронизирует счётчики в raidState перед завершением
+    window.syncRaidState = function syncRaidState() {
+      raidState.hp = getGameHp();
+      raidState.loot = getGameLoot();
+      raidState.kills = getGameKills();
+    };
+
+    // Вызывай эту функцию из своего loop() / update()
+    window.checkRaidEndConditions = function checkRaidEndConditions() {
+      if (raidState.finished) return true;
+      window.syncRaidState();
+
+      if (raidState.hp <= 0) {
+        finishRaid("DEAD");
+        return true;
       }
-      const angle = target && target.hp > 0
-        ? Math.atan2(target.y - player.y, target.x - player.x)
-        : 0;
-      bullets.push({ x: player.x, y: player.y, vx: Math.cos(angle) * 9, vy: Math.sin(angle) * 9 });
-    }
-
-    function loop() {
-      player.x = Math.max(20, Math.min(canvas.width - 20, player.x + player.vx));
-      player.y = Math.max(20, Math.min(canvas.height - 20, player.y + player.vy));
-      if (firing) shoot();
-
-      ctx.fillStyle = '#121922';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Зона эвакуации
-      ctx.beginPath();
-      ctx.arc(extract.x, extract.y, extract.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(46, 204, 113, 0.18)';
-      ctx.fill();
-      ctx.strokeStyle = '#2ecc71';
-      ctx.stroke();
-
-      // Ящики с лутом
-      for (const c of crates) {
-        if (c.taken) continue;
-        ctx.fillStyle = '#f1c40f';
-        ctx.fillRect(c.x - 12, c.y - 12, 24, 24);
-        if (Math.hypot(player.x - c.x, player.y - c.y) < 30) {
-          c.taken = true;
-          player.loot += 250;
-        }
+      if (isInExtraction()) {
+        finishRaid("EXTRACTED");
+        return true;
       }
+      return false;
+    };
 
-      // Пули
-      ctx.fillStyle = '#ffdf6b';
-      for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.x += b.vx; b.y += b.vy;
-        ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
-        for (const en of enemies) {
-          if (en.hp > 0 && Math.hypot(b.x - en.x, b.y - en.y) < en.r + 4) {
-            en.hp -= 20;
-            bullets.splice(i, 1);
-            break;
-          }
-        }
+    // Обёртка над твоим рестартом, чтобы обнулялись и внешние счётчики, и массивы
+    const previousReset = typeof window.resetEntitiesForRaid === "function"
+      ? window.resetEntitiesForRaid
+      : null;
+
+    window.resetEntitiesForRaid = function resetEntitiesForRaid() {
+      if (typeof player !== "undefined" && player) {
+        player.hp = 100;
       }
+      if (typeof hp === "number") hp = 100;
+      if (typeof lootTotal === "number") lootTotal = 0;
+      if (typeof loot === "number") loot = 0;
+      if (typeof killsCount === "number") killsCount = 0;
+      if (typeof kills === "number") kills = 0;
 
-      // Враги
-      for (const en of enemies) {
-        if (en.hp <= 0) continue;
-        const ang = Math.atan2(player.y - en.y, player.x - en.x);
-        en.x += Math.cos(ang) * 0.9;
-        en.y += Math.sin(ang) * 0.9;
-        ctx.beginPath();
-        ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2);
-        ctx.fillStyle = '#e74c3c';
-        ctx.fill();
-        if (Math.hypot(player.x - en.x, player.y - en.y) < player.r + en.r) {
-          player.hp = Math.max(0, player.hp - 0.3);
-        }
-      }
+      if (Array.isArray(window.bots)) window.bots.length = 0;
+      if (Array.isArray(window.bullets)) window.bullets.length = 0;
+      if (Array.isArray(window.lootDrops)) window.lootDrops.length = 0;
 
-      // Игрок
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-      ctx.fillStyle = '#3498db';
-      ctx.fill();
-
-      const inExtract = Math.hypot(player.x - extract.x, player.y - extract.y) < extract.r;
-      zoneEl.textContent = inExtract ? 'ЭВАКУАЦИЯ!' : 'В рейде';
-      hpEl.textContent = Math.ceil(player.hp);
-      lootEl.textContent = player.loot;
-
-      requestAnimationFrame(loop);
-    }
-    loop();
-  </script>
-</body>
-</html>
+      if (typeof spawnBots === "function") spawnBots();
+      if (typeof resetPlayerPosition === "function") resetPlayerPosition();
+      if (previousReset) previousReset();
+    };
+  })();
+</script>
