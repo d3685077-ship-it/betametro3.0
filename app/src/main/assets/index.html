@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>betametro 0.4</title>
+  <title>betametro 0.45</title>
   <style>
     html, body {
       margin: 0;
@@ -131,7 +131,7 @@
 
     const world = {
       player: { x: 120, y: 240, r: 18, hp: 100, speed: 250 },
-      extraction: { x: 680, y: 240, r: 66 },
+      extraction: { x: 680, y: 240, r: 66, duration: 3.0, progress: 0, active: false },
       bots: [],
       lootDrops: [],
       lastDamageTime: 0,
@@ -154,6 +154,8 @@
       world.player.x = 120;
       world.player.y = h * 0.5;
       world.player.hp = 100;
+      world.extraction.progress = 0;
+      world.extraction.active = false;
       world.lastDamageTime = 0;
       world.lastAttackTime = 0;
       spawnBots();
@@ -234,6 +236,7 @@
       if (raidState.finished) return;
       raidState.finished = true;
       raidState.outcome = outcome;
+      world.extraction.active = false;
 
       const isWin = outcome === "EXTRACTED";
       const extractedLoot = isWin
@@ -317,23 +320,55 @@
 
           raidState.hp = p.hp;
           if (p.hp <= 0) {
+            world.extraction.active = false;
+            world.extraction.progress = 0;
             finishRaid("DEAD");
-          } else if (Math.hypot(p.x - world.extraction.x, p.y - world.extraction.y) <= world.extraction.r + p.r) {
-            finishRaid("EXTRACTED");
+          } else {
+            const distExit = Math.hypot(p.x - world.extraction.x, p.y - world.extraction.y);
+            if (distExit <= world.extraction.r + p.r) {
+              world.extraction.active = true;
+              world.extraction.progress = Math.min(
+                world.extraction.duration,
+                world.extraction.progress + dt
+              );
+              if (world.extraction.progress >= world.extraction.duration) {
+                finishRaid("EXTRACTED");
+              }
+            } else {
+              world.extraction.active = false;
+              world.extraction.progress = 0;
+            }
           }
         }
 
         ctx.fillStyle = "#0f1722";
         ctx.fillRect(0, 0, w, h);
 
-        // Зона эвакуации
+        // Зона эвакуации + кольцо прогресса
         ctx.beginPath();
         ctx.arc(world.extraction.x, world.extraction.y, world.extraction.r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(46, 158, 91, 0.22)";
+        ctx.fillStyle = world.extraction.active
+          ? "rgba(58, 214, 122, 0.30)"
+          : "rgba(46, 158, 91, 0.20)";
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#3ad67a";
         ctx.stroke();
+
+        if (world.extraction.progress > 0) {
+          const ratio = world.extraction.progress / world.extraction.duration;
+          ctx.beginPath();
+          ctx.arc(
+            world.extraction.x,
+            world.extraction.y,
+            world.extraction.r + 7,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * ratio
+          );
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = "#5ce88a";
+          ctx.stroke();
+        }
 
         // Лут
         ctx.fillStyle = "#f2c300";
@@ -360,9 +395,15 @@
         ctx.fillStyle = "#fff";
         ctx.font = "bold 18px system-ui, sans-serif";
         ctx.fillText(`HP: ${world.player.hp}`, 20, 34);
-        ctx.fillText(`Лут: ${raidState.loot}`, w * 0.42, 34);
-        ctx.fillText(`Убито: ${raidState.kills}`, w * 0.63, 34);
-        ctx.fillText(raidState.finished ? `Итог: ${raidState.outcome}` : "В рейде", w - 150, 34);
+        ctx.fillText(`Лут: ${raidState.loot}`, w * 0.36, 34);
+        ctx.fillText(`Убито: ${raidState.kills}`, w * 0.54, 34);
+
+        const extText = raidState.finished
+          ? `Итог: ${raidState.outcome}`
+          : world.extraction.active
+            ? `Эвакуация: ${world.extraction.progress.toFixed(1)}s / ${world.extraction.duration.toFixed(1)}s`
+            : "В рейде";
+        ctx.fillText(extText, Math.max(20, w - 260), 34);
 
         if (joy.active) {
           ctx.beginPath();
