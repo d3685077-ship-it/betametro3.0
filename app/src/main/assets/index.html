@@ -1,75 +1,134 @@
-<script>
-  (function () {
-    // Пытаемся подхватить существующие переменные игры, если они уже объявлены
-    const getGameHp = () => {
-      if (typeof player !== "undefined" && typeof player.hp === "number") return player.hp;
-      if (typeof hp === "number") return hp;
-      return raidState.hp;
-    };
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>betametro 0.4</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0f15;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
 
-    const getGameLoot = () => {
-      if (typeof lootTotal === "number") return lootTotal;
-      if (typeof loot === "number") return loot;
-      return raidState.loot;
-    };
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
 
-    const getGameKills = () => {
-      if (typeof killsCount === "number") return killsCount;
-      if (typeof kills === "number") return kills;
-      return raidState.kills;
-    };
+    #raid-summary-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 20, 0.84);
+      z-index: 9999;
+    }
 
-    const isInExtraction = () => {
-      if (typeof playerInExtractionZone === "boolean") return playerInExtractionZone;
-      if (typeof isExtracted === "boolean") return isExtracted;
-      return false;
-    };
+    #raid-summary-card {
+      width: min(82vw, 440px);
+      padding: 24px;
+      border-radius: 18px;
+      background: #181e28;
+      border: 2px solid #506076;
+      color: #fff;
+      text-align: center;
+    }
 
-    // Синхронизирует счётчики в raidState перед завершением
-    window.syncRaidState = function syncRaidState() {
-      raidState.hp = getGameHp();
-      raidState.loot = getGameLoot();
-      raidState.kills = getGameKills();
-    };
+    #raid-summary-title {
+      margin: 0 0 14px;
+      font-size: 26px;
+      font-weight: 800;
+    }
 
-    // Вызывай эту функцию из своего loop() / update()
-    window.checkRaidEndConditions = function checkRaidEndConditions() {
-      if (raidState.finished) return true;
-      window.syncRaidState();
+    .raid-win { color: #5ce88a; }
+    .raid-lose { color: #f05c5c; }
+    .raid-row { margin: 8px 0; font-size: 18px; }
 
-      if (raidState.hp <= 0) {
-        finishRaid("DEAD");
-        return true;
+    #new-raid-btn {
+      margin-top: 18px;
+      width: 100%;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      background: #2e9e5b;
+    }
+
+    #js-error-box {
+      display: none;
+      position: fixed;
+      inset: 12px;
+      z-index: 100000;
+      padding: 16px;
+      border-radius: 12px;
+      background: #1b0f12;
+      color: #ff9aa2;
+      border: 2px solid #c44a4a;
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <pre id="js-error-box"></pre>
+
+  <div id="raid-summary-overlay">
+    <div id="raid-summary-card">
+      <h2 id="raid-summary-title"></h2>
+      <div class="raid-row">Вынесено лута: <strong id="sum-loot">0</strong></div>
+      <div class="raid-row">Убито ботов: <strong id="sum-kills">0</strong></div>
+      <div class="raid-row">Остаток HP: <strong id="sum-hp">0</strong></div>
+      <div class="raid-row">Общий схрон: <strong id="sum-stash">0</strong></div>
+      <button id="new-raid-btn" type="button">Новый рейд</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const errBox = document.getElementById("js-error-box");
+      function showError(msg) {
+        if (!errBox) return;
+        errBox.style.display = "block";
+        errBox.textContent = msg;
       }
-      if (isInExtraction()) {
-        finishRaid("EXTRACTED");
-        return true;
+      window.addEventListener("error", (e) => {
+        showError(`JS ERROR: ${e.message}\n${e.filename || "inline"}:${e.lineno || 0}`);
+      });
+      window.addEventListener("unhandledrejection", (e) => {
+        showError(`PROMISE ERROR: ${e.reason && e.reason.message ? e.reason.message : String(e.reason)}`);
+      });
+
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-      return false;
-    };
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
 
-    // Обёртка над твоим рестартом, чтобы обнулялись и внешние счётчики, и массивы
-    const previousReset = typeof window.resetEntitiesForRaid === "function"
-      ? window.resetEntitiesForRaid
-      : null;
-
-    window.resetEntitiesForRaid = function resetEntitiesForRaid() {
-      if (typeof player !== "undefined" && player) {
-        player.hp = 100;
-      }
-      if (typeof hp === "number") hp = 100;
-      if (typeof lootTotal === "number") lootTotal = 0;
-      if (typeof loot === "number") loot = 0;
-      if (typeof killsCount === "number") killsCount = 0;
-      if (typeof kills === "number") kills = 0;
-
-      if (Array.isArray(window.bots)) window.bots.length = 0;
-      if (Array.isArray(window.bullets)) window.bullets.length = 0;
-      if (Array.isArray(window.lootDrops)) window.lootDrops.length = 0;
-
-      if (typeof spawnBots === "function") spawnBots();
-      if (typeof resetPlayerPosition === "function") resetPlayerPosition();
-      if (previousReset) previousReset();
-    };
-  })();
-</script>
+      const raidState = {
+        finished: false,
+        outcome: "NONE",
+        hp: 100,
+        loot: 0,
+        kills: 0,
+        
