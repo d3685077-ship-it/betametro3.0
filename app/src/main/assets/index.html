@@ -2,346 +2,822 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Metro Royale 2D — Мобильный шутер</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Metro Royale 2D</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+
+    :root {
+      --bg: #0b0e11;
+      --panel: #151a22;
+      --border: #2a3342;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --green: #10b981;
+      --red: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
       user-select: none;
       -webkit-user-select: none;
-      -webkit-touch-callout: none;
     }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
-      background-color: #0b0e11;
-      color: #f1f5f9;
-      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      border: none;
+      outline: none;
+    }
+
+    .screen {
+      display: none;
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      flex-direction: column;
+    }
+
+    .screen.active {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    /* ================= ЛОББИ ================= */
+    #screen-lobby {
+      background: radial-gradient(circle at top, #1e2633 0%, #0b0e11 75%);
+    }
+
+    .topbar {
+      height: 46px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: rgba(15, 20, 27, 0.95);
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .profile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .profile-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .profile-label {
+      font-size: 9px;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .profile-stats {
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .xp-badge {
+      font-size: 10px;
+      background: #1f2937;
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cash-box {
+      background: #0f141b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 9px;
+      text-align: right;
+      line-height: 1.1;
+    }
+
+    .cash-label {
+      font-size: 8px;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .cash-val {
+      font-size: 13px;
+      font-weight: 900;
+      color: #34d399;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #fff;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Вкладки лобби */
+    .tabs {
+      height: 38px;
+      flex-shrink: 0;
+      display: flex;
+      gap: 6px;
+      padding: 5px 12px;
+      background: rgba(11, 14, 17, 0.85);
+      border-bottom: 1px solid #1e2633;
+    }
+
+    .tab-btn {
+      flex: 1;
+      border-radius: 8px;
+      background: #1a212d;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dark) 100%);
+      color: #0b0e11;
+      border-color: #fbbf24;
+    }
+
+    /* Контент вкладок */
+    .tab-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      padding: 8px 12px;
+      overflow: hidden;
+    }
+
+    .tab-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Вкладка ВЫСАДКА */
+    #panel-deploy {
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .deploy-wrap {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .eq-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .eq-strip span b { color: #fff; }
+
+    .map-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .map-card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+      color: var(--text);
+      transition: border-color 0.12s, background 0.12s, transform 0.1s;
+    }
+
+    .map-card:active { transform: scale(0.98); }
+
+    .map-card.selected {
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .map-card.hard.selected {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .map-title {
+      font-size: 14px;
+      font-weight: 900;
+      margin-bottom: 3px;
+    }
+
+    .map-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-play {
+      width: 100%;
+      height: 50px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #0b0e11;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      box-shadow: 0 4px 18px rgba(245, 158, 11, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-play:active { transform: scale(0.98); filter: brightness(0.94); }
+
+    /* Вкладки МАГАЗИН и СКЛАД */
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .subtab-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: #1a212d;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .subtab-btn.active {
+      background: #334155;
+      border-color: var(--accent);
+      color: #fbbf24;
+    }
+
+    .scroll-grid {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+      padding-bottom: 10px;
+      align-content: start;
+    }
+
+    .item-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .item-title {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .item-meta {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .item-btn {
+      width: 100%;
+      padding: 6px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--accent);
+      color: #0b0e11;
+    }
+
+    .item-btn.equipped { background: var(--green); color: #052e16; }
+    .item-btn.owned { background: #334155; color: #f8fafc; }
+    .item-btn.sell { background: #059669; color: #fff; }
+    .item-btn:active { transform: scale(0.97); }
+
+    .sell-all-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .sell-all-bar.show { display: flex; }
+
+    /* ================= ИГРА ================= */
+    #screen-game {
+      background: #0f1410;
       touch-action: none;
     }
-    .tactical-card {
-      background: linear-gradient(145deg, #161b22 0%, #0f1318 100%);
-      border: 1px solid #2b3440;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    }
-    .btn-primary {
-      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
-      color: #0b0e11;
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
-      transition: transform 0.1s ease, filter 0.15s ease;
-    }
-    .btn-primary:active { transform: scale(0.96); filter: brightness(0.92); }
-    .btn-secondary {
-      background: linear-gradient(180deg, #27303d 0%, #1a2029 100%);
-      border: 1px solid #3c4859;
-      color: #e2e8f0;
-      font-weight: 700;
-      transition: transform 0.1s ease;
-    }
-    .btn-secondary:active { transform: scale(0.96); }
-    .rarity-common { border-color: #22c55e; color: #4ade80; }
-    .rarity-rare { border-color: #3b82f6; color: #60a5fa; }
-    .rarity-epic { border-color: #a855f7; color: #c084fc; }
-    .rarity-legendary { border-color: #f97316; color: #fb923c; }
-    .rarity-mythic { border-color: #ef4444; color: #f87171; }
-    .bg-rarity-common { background: rgba(34, 197, 94, 0.15); }
-    .bg-rarity-rare { background: rgba(59, 130, 246, 0.15); }
-    .bg-rarity-epic { background: rgba(168, 85, 247, 0.15); }
-    .bg-rarity-legendary { background: rgba(249, 115, 22, 0.15); }
-    .bg-rarity-mythic { background: rgba(239, 68, 68, 0.2); }
+
     #gameCanvas {
       display: block;
       width: 100%;
       height: 100%;
-      background: #141a14;
+      touch-action: none;
     }
-    /* Custom scrollbar for shop/stash */
-    .scroll-area::-webkit-scrollbar { width: 5px; }
-    .scroll-area::-webkit-scrollbar-track { background: #0f1318; }
-    .scroll-area::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+    .hud-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .hud-card {
+      background: rgba(11, 14, 17, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 6px 9px;
+      min-width: 145px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hp-track {
+      width: 100%;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 2px 0 4px;
+    }
+
+    .hp-fill {
+      height: 100%;
+      background: #22c55e;
+      width: 100%;
+      transition: width 0.08s linear;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+      gap: 8px;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      max-width: 260px;
+    }
+
+    .timer-pill {
+      background: rgba(11, 14, 17, 0.8);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+
+    .boss-bar-wrap {
+      display: none;
+      width: 100%;
+      background: rgba(15, 10, 10, 0.88);
+      border: 1px solid #ef4444;
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .boss-bar-wrap.show { display: block; }
+
+    .boss-track {
+      width: 100%;
+      height: 7px;
+      background: #2a1212;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .boss-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #dc2626, #f97316);
+      width: 100%;
+    }
+
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+
+    #minimap {
+      width: 78px;
+      height: 78px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      background: rgba(9, 13, 10, 0.85);
+    }
+
+    .hud-exit-btn {
+      pointer-events: auto;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #475569;
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    /* Баннер эвакуации */
+    #evac-banner {
+      display: none;
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 78, 59, 0.92);
+      border: 1px solid #34d399;
+      border-radius: 10px;
+      padding: 5px 14px;
+      text-align: center;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #evac-banner.show { display: block; }
+
+    /* Сенсорное управление */
+    #joy-base {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.45);
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      touch-action: none;
+    }
+
+    #joy-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.85);
+      border: 2px solid #fef3c7;
+      pointer-events: none;
+    }
+
+    .controls-right {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .action-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .ctrl-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 2px solid rgba(148, 163, 184, 0.6);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .ctrl-btn.med { background: rgba(6, 95, 70, 0.88); border-color: #34d399; }
+    .ctrl-btn.loot {
+      display: none;
+      width: auto;
+      padding: 0 12px;
+      background: #f59e0b;
+      border-color: #fef08a;
+      color: #0b0e11;
+      font-size: 12px;
+      height: 42px;
+    }
+    .ctrl-btn.loot.show { display: flex; }
+
+    #btn-fire {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.85);
+      border: 3px solid #fca5a5;
+      color: #fff;
+      font-size: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+      touch-action: none;
+    }
+
+    #btn-fire:active { transform: scale(0.93); }
+
+    /* Результат рейда */
+    #screen-result {
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .result-box {
+      width: 100%;
+      max-width: 340px;
+      background: var(--panel);
+      border: 2px solid var(--green);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .result-stats {
+      background: #0b0e11;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin: 12px 0;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .result-stats div { display: flex; justify-content: space-between; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: #fde68a;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #toast.show { opacity: 1; }
   </style>
 </head>
-<body class="relative w-full h-full">
+<body>
 
-  <!-- Уведомление (Toast) вместо alert() -->
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900/95 border border-amber-500/70 text-amber-300 px-4 py-2 rounded-xl text-sm font-bold shadow-2xl text-center max-w-[90vw]"></div>
+  <div id="toast"></div>
 
-  <!-- ================= ЭКРАН: ЛОББИ ================= -->
-  <div id="screen-lobby" class="absolute inset-0 flex flex-col bg-[radial-gradient(circle_at_top,#1f2937_0%,#0b0e11_70%)] p-3 sm:p-5 overflow-hidden">
-    <!-- Верхняя панель -->
-    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
-      <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500 flex items-center justify-center text-xl">🪖</div>
-        <div>
-          <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Оператор</div>
-          <div class="text-sm sm:text-base font-black text-white flex items-center gap-2">
-            <span>УР. <span id="lobby-level">1</span></span>
-            <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-400">XP <span id="lobby-xp">0</span></span>
+  <!-- ================= ЛОББИ ================= -->
+  <section id="screen-lobby" class="screen active">
+    <header class="topbar">
+      <div class="profile">
+        <div class="avatar">🪖</div>
+        <div class="profile-info">
+          <span class="profile-label">ОПЕРАТОР</span>
+          <div class="profile-stats">
+            <span>УР. <span id="ui-level">1</span></span>
+            <span class="xp-badge">XP <span id="ui-xp">0</span></span>
           </div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <div class="tactical-card px-3 py-1.5 rounded-xl text-right">
-          <div class="text-[10px] text-slate-400 uppercase font-bold">Metro Cash</div>
-          <div class="text-sm sm:text-base font-black text-emerald-400">$<span id="lobby-cash">0</span></div>
+      <div class="top-right">
+        <div class="cash-box">
+          <div class="cash-label">METRO CASH</div>
+          <div class="cash-val">$<span id="ui-cash">500</span></div>
         </div>
-        <button id="btn-sound-lobby" class="btn-secondary w-10 h-10 rounded-xl flex items-center justify-center text-lg" title="Звук">🔊</button>
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Звук">🔊</button>
       </div>
-    </div>
+    </header>
 
-    <!-- Центральная часть лобби -->
-    <div class="flex-1 flex flex-col lg:flex-row items-center justify-center gap-4 my-3 overflow-y-auto scroll-area">
-      <!-- Карточка экипированного бойца -->
-      <div class="tactical-card rounded-2xl p-4 w-full max-w-sm flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs uppercase font-bold text-slate-400">Снаряжение бойца</span>
-          <span class="text-xs font-bold text-amber-400">Склад: $<span id="lobby-stash-val">0</span></span>
-        </div>
-        <div class="flex items-center gap-4 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
-          <div class="text-5xl">🧑‍✈️</div>
-          <div class="flex-1 space-y-1 text-xs">
-            <div><span class="text-slate-400">Оружие:</span> <span id="eq-weapon-name" class="font-bold text-white">-</span></div>
-            <div><span class="text-slate-400">Броня:</span> <span id="eq-armor-name" class="font-bold text-white">-</span></div>
-            <div><span class="text-slate-400">Шлем:</span> <span id="eq-helmet-name" class="font-bold text-white">-</span></div>
-            <div><span class="text-slate-400">Аптечки:</span> <span id="eq-medkits" class="font-bold text-emerald-400">0 шт.</span></div>
-          </div>
-        </div>
-        <!-- Выбор карты -->
-        <div>
-          <div class="text-xs uppercase font-bold text-slate-400 mb-2">Выбор зоны высадки</div>
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="selectMap('blockade')" id="map-btn-blockade" class="p-2.5 rounded-xl border-2 border-amber-500 bg-amber-500/10 text-left transition">
-              <div class="text-xs font-black text-amber-400">Старая блокада</div>
-              <div class="text-[10px] text-slate-300 mt-0.5">Сложность: Норм • Босс: 1</div>
-            </button>
-            <button onclick="selectMap('base')" id="map-btn-base" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/40 text-left transition">
-              <div class="text-xs font-black text-red-400">Заброшенная база</div>
-              <div class="text-[10px] text-slate-300 mt-0.5">Сложность: Хард • +Лут</div>
-            </button>
-          </div>
-        </div>
-      </div>
+    <nav class="tabs">
+      <button class="tab-btn active" type="button" data-tab="deploy">⚔️ ВЫСАДКА</button>
+      <button class="tab-btn" type="button" data-tab="shop">🛒 МАГАЗИН</button>
+      <button class="tab-btn" type="button" data-tab="stash">🎒 СКЛАД</button>
+    </nav>
 
-      <!-- Кнопки навигации -->
-      <div class="w-full max-w-sm flex flex-col gap-3">
-        <button onclick="startRaid()" class="btn-primary w-full py-4 rounded-2xl text-xl flex items-center justify-center gap-2">
-          <span>⚔️</span> В БОЙ
-        </button>
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="openScreen('shop')" class="btn-secondary py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
-            <span>🛒</span> МАГАЗИН
+    <!-- Вкладка: ВЫСАДКА -->
+    <div id="panel-deploy" class="tab-panel active">
+      <div class="deploy-wrap">
+        <div class="eq-strip">
+          <span>Оружие: <b id="eq-weapon">ПМ</b></span>
+          <span>Броня: <b id="eq-armor">0%</b></span>
+          <span>Аптечки: <b id="eq-meds" style="color:#34d399">2</b></span>
+          <span>На складе: <b id="eq-stash" style="color:#fbbf24">$0</b></span>
+        </div>
+
+        <div class="map-row">
+          <button id="map-blockade" class="map-card selected" type="button" data-map="blockade">
+            <div class="map-title" style="color:#fbbf24">Старая блокада</div>
+            <div class="map-sub">
+              <span>Сложность: Норм</span>
+              <span>Босс: 1</span>
+            </div>
           </button>
-          <button onclick="openScreen('stash')" class="btn-secondary py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
-            <span>🎒</span> СКЛАД
+          <button id="map-base" class="map-card hard" type="button" data-map="base">
+            <div class="map-title" style="color:#f87171">Заброшенная база</div>
+            <div class="map-sub">
+              <span>Сложность: Хард</span>
+              <span>+Лут</span>
+            </div>
           </button>
         </div>
-        <div class="tactical-card rounded-xl p-3 text-[11px] text-slate-400 leading-relaxed">
-          <b class="text-slate-200">Совет:</b> Лутай ящики и сейфы, победи <b class="text-red-400">Босса</b> и доберись до <b class="text-emerald-400">зеленой зоны эвакуации</b>. При гибели весь лут из рейда теряется!
-        </div>
+
+        <button id="btn-play" class="btn-play" type="button">⚔️ В БОЙ</button>
       </div>
     </div>
-  </div>
 
-  <!-- ================= ЭКРАН: МАГАЗИН ================= -->
-  <div id="screen-shop" class="hidden absolute inset-0 flex flex-col bg-[#0b0e11] p-3 sm:p-5">
-    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-      <button onclick="openScreen('lobby')" class="btn-secondary px-3 py-2 rounded-xl text-sm">← Назад</button>
-      <div class="font-black text-base sm:text-lg text-amber-400 uppercase">🛒 Магазин</div>
-      <div class="text-sm font-black text-emerald-400">$<span id="shop-cash">0</span></div>
+    <!-- Вкладка: МАГАЗИН -->
+    <div id="panel-shop" class="tab-panel">
+      <div class="subtabs">
+        <button class="subtab-btn active" type="button" data-shop="weapons">Оружие</button>
+        <button class="subtab-btn" type="button" data-shop="armor">Броня</button>
+        <button class="subtab-btn" type="button" data-shop="meds">Аптечки</button>
+      </div>
+      <div id="shop-grid" class="scroll-grid"></div>
     </div>
-    <!-- Вкладки магазина -->
-    <div class="flex gap-2 my-3">
-      <button onclick="renderShop('weapons')" id="tab-weapons" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950">Оружие</button>
-      <button onclick="renderShop('armor')" id="tab-armor" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Броня/Шлемы</button>
-      <button onclick="renderShop('supplies')" id="tab-supplies" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Расходники</button>
-    </div>
-    <div id="shop-items" class="flex-1 overflow-y-auto scroll-area grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-4"></div>
-  </div>
 
-  <!-- ================= ЭКРАН: СКЛАД ================= -->
-  <div id="screen-stash" class="hidden absolute inset-0 flex flex-col bg-[#0b0e11] p-3 sm:p-5">
-    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-      <button onclick="openScreen('lobby')" class="btn-secondary px-3 py-2 rounded-xl text-sm">← Назад</button>
-      <div class="font-black text-base sm:text-lg text-amber-400 uppercase">🎒 Склад</div>
-      <div class="text-sm font-black text-emerald-400">$<span id="stash-cash">0</span></div>
+    <!-- Вкладка: СКЛАД -->
+    <div id="panel-stash" class="tab-panel">
+      <div id="sell-all-bar" class="sell-all-bar">
+        <span>Всего трофеев: <b style="color:#34d399">$<span id="stash-total">0</span></b></span>
+        <button id="btn-sell-all" class="item-btn sell" style="width:auto;padding:5px 12px" type="button">Продать всё</button>
+      </div>
+      <div id="stash-grid" class="scroll-grid"></div>
     </div>
-    <div class="flex gap-2 my-3">
-      <button onclick="renderStash('loot')" id="stab-loot" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950">Трофеи (Продать)</button>
-      <button onclick="renderStash('gear')" id="stab-gear" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Мое снаряжение</button>
-    </div>
-    <div id="stash-sell-all-bar" class="hidden mb-2 flex items-center justify-between bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">
-      <span class="text-xs text-slate-300">Общая ценность лута: <b class="text-emerald-400">$<span id="stash-total-loot">0</span></b></span>
-      <button onclick="sellAllLoot()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Продать всё</button>
-    </div>
-    <div id="stash-items" class="flex-1 overflow-y-auto scroll-area grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-4"></div>
-  </div>
+  </section>
 
-  <!-- ================= ЭКРАН: БОЕВАЯ КАРТА (RAID) ================= -->
-  <div id="screen-game" class="hidden absolute inset-0 overflow-hidden bg-black">
+  <!-- ================= БОЕВОЙ ЭКРАН ================= -->
+  <section id="screen-game" class="screen">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- HUD: Верхняя панель -->
-    <div class="pointer-events-none absolute top-2 left-2 right-2 flex items-start justify-between gap-2 z-20">
-      <!-- Здоровье, броня, патроны -->
-      <div class="bg-slate-950/75 backdrop-blur-sm border border-slate-700/80 rounded-xl p-2 min-w-[155px] sm:min-w-[190px]">
-        <div class="flex justify-between text-[10px] font-bold text-slate-300 mb-0.5">
-          <span>HP</span><span id="hud-hp-text">100/100</span>
-        </div>
-        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-1.5">
-          <div id="hud-hp-bar" class="h-full bg-emerald-500 transition-all duration-100" style="width:100%"></div>
-        </div>
-        <div class="flex items-center justify-between text-[10px] font-bold text-slate-300">
-          <span class="text-amber-400" id="hud-weapon">PM</span>
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="hud-row"><span>HP</span><span id="hud-hp-txt">100/100</span></div>
+        <div class="hp-track"><div id="hud-hp-bar" class="hp-fill"></div></div>
+        <div class="hud-row">
+          <span id="hud-weapon" style="color:#fbbf24">ПМ</span>
           <span id="hud-ammo">12/12</span>
         </div>
-        <div class="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
-          <span>Лут: <b class="text-emerald-400" id="hud-loot-val">$0</b></span>
-          <span>Броня: <b class="text-sky-400" id="hud-armor">0</b></span>
+        <div class="hud-row" style="margin-top:2px;color:#94a3b8">
+          <span>Лут: <b id="hud-loot" style="color:#34d399">$0</b></span>
+          <span>Броня: <b id="hud-armor" style="color:#38bdf8">0%</b></span>
         </div>
       </div>
 
-      <!-- Таймер и полоска Босса -->
-      <div class="flex flex-col items-center gap-1.5 flex-1 max-w-xs">
-        <div class="bg-slate-950/75 border border-slate-700/80 px-3 py-1 rounded-xl text-xs sm:text-sm font-black tracking-wider text-amber-400" id="hud-timer">04:00</div>
-        <div id="boss-hud" class="hidden w-full bg-slate-950/85 border border-red-600/80 px-2.5 py-1 rounded-xl">
-          <div class="flex justify-between text-[10px] font-black text-red-400 mb-0.5">
-            <span>☠️ БОСС: КОМАНДИР</span>
-            <span id="boss-hp-text">0/0</span>
+      <div class="hud-center">
+        <div id="hud-timer" class="timer-pill">04:00</div>
+        <div id="boss-hud" class="boss-bar-wrap">
+          <div class="hud-row" style="color:#fca5a5">
+            <span>☠️ БОСС</span>
+            <span id="boss-hp-txt">0/0</span>
           </div>
-          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-            <div id="boss-hp-bar" class="h-full bg-red-500 transition-all duration-100" style="width:100%"></div>
-          </div>
+          <div class="boss-track"><div id="boss-hp-bar" class="boss-fill"></div></div>
         </div>
       </div>
 
-      <!-- Мини-карта -->
-      <div class="flex flex-col items-end gap-1.5">
-        <canvas id="minimap" width="96" height="96" class="rounded-xl border border-slate-600/90 bg-slate-950/80 shadow-lg w-20 h-20 sm:w-24 sm:h-24"></canvas>
-        <button id="btn-sound-game" class="pointer-events-auto bg-slate-950/75 border border-slate-700 w-8 h-8 rounded-lg flex items-center justify-center text-sm">🔊</button>
+      <div class="hud-right">
+        <canvas id="minimap" width="96" height="96"></canvas>
+        <button id="btn-exit-raid" class="hud-exit-btn" type="button">↩ В лобби</button>
       </div>
     </div>
 
-    <!-- Прогресс эвакуации -->
-    <div id="evac-banner" class="hidden pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 bg-emerald-950/90 border border-emerald-400 px-4 py-2 rounded-xl text-center shadow-2xl">
-      <div class="text-xs font-black text-emerald-300 uppercase">Эвакуация через</div>
-      <div class="text-2xl font-black text-white" id="evac-timer">4.0с</div>
+    <div id="evac-banner">
+      <div style="font-size:10px;font-weight:800;color:#6ee7b7">ЭВАКУАЦИЯ ЧЕРЕЗ</div>
+      <div id="evac-timer" style="font-size:18px;font-weight:900;color:#fff">3.5с</div>
     </div>
 
-    <!-- СЕНСОРНОЕ УПРАВЛЕНИЕ -->
-    <!-- Левый джойстик (ходьба) -->
-    <div id="joy-move" class="absolute bottom-5 left-5 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-900/45 border-2 border-slate-500/50 z-30 flex items-center justify-center">
-      <div id="joy-move-knob" class="w-12 h-12 rounded-full bg-amber-500/80 border-2 border-amber-200 shadow-lg pointer-events-none"></div>
-    </div>
+    <div id="joy-base"><div id="joy-knob"></div></div>
 
-    <!-- Правый блок кнопок (стрельба, лут, перезарядка, аптечка) -->
-    <div class="absolute bottom-5 right-5 z-30 flex flex-col items-end gap-2.5">
-      <div class="flex items-center gap-2.5">
-        <button id="btn-loot" class="hidden px-4 py-2.5 rounded-2xl bg-amber-500 text-slate-950 font-black text-xs shadow-xl border-2 border-amber-200 animate-pulse">📦 ОТКРЫТЬ</button>
-        <button id="btn-medkit" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-700/85 border-2 border-emerald-400 flex flex-col items-center justify-center text-white font-bold shadow-lg active:scale-95">
-          <span class="text-base leading-none">➕</span>
-          <span class="text-[10px]" id="btn-medkit-cnt">0</span>
-        </button>
-        <button id="btn-reload" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-800/85 border-2 border-slate-400 flex items-center justify-center text-lg text-white font-bold shadow-lg active:scale-95">🔄</button>
-      </div>
-      <!-- Кнопка/джойстик стрельбы -->
-      <div id="btn-fire" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-600/80 border-4 border-red-300 flex items-center justify-center text-2xl font-black text-white shadow-[0_0_25px_rgba(239,68,68,0.5)] active:scale-95">
-        🔥
-      </div>
-    </div>
-  </div>
-
-  <!-- ================= МОДАЛКА РЕЗУЛЬТАТА РЕЙДА ================= -->
-  <div id="screen-result" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="tactical-card rounded-2xl p-5 w-full max-w-sm text-center border-2" id="result-card">
-      <div class="text-4xl mb-2" id="result-icon">🚁</div>
-      <h2 class="text-2xl font-black uppercase mb-1" id="result-title">Эвакуация!</h2>
-      <p class="text-xs text-slate-400 mb-4" id="result-sub">Вы успешно вынесли трофеи на склад.</p>
-      <div class="bg-slate-900/80 rounded-xl p-3 text-xs space-y-1.5 mb-4 text-left border border-slate-800">
-        <div class="flex justify-between"><span class="text-slate-400">Убито врагов:</span><b id="res-kills" class="text-white">0</b></div>
-        <div class="flex justify-between"><span class="text-slate-400">Ценность лута:</span><b id="res-loot" class="text-emerald-400">$0</b></div>
-        <div class="flex justify-between"><span class="text-slate-400">Бонус XP:</span><b id="res-xp" class="text-amber-400">+0</b></div>
-      </div>
-      <button onclick="openScreen('lobby')" class="btn-primary w-full py-3 rounded-xl text-base">В ЛОББИ</button>
-    </div>
-  </div>
-
-  <script>
-    // ===================== ЗВУКОВОЙ ДВИЖОК (Web Audio API) =====================
-    const AudioSys = {
-      ctx: null,
-      enabled: true,
-      init() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-      },
-      toggle() {
-        this.enabled = !this.enabled;
-        const icon = this.enabled ? '🔊' : '🔇';
-        document.getElementById('btn-sound-lobby').textContent = icon;
-        document.getElementById('btn-sound-game').textContent = icon;
-      },
-      playTone(freq, type, dur, vol = 0.08, endFreq = null) {
-        if (!this.enabled || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + dur);
-      },
-      shoot(heavy = false) {
-        this.playTone(heavy ? 140 : 280, 'sawtooth', heavy ? 0.14 : 0.08, 0.07, 45);
-      },
-      hit() { this.playTone(520, 'triangle', 0.06, 0.06, 180); },
-      reload() { this.playTone(300, 'square', 0.12, 0.04, 600); },
-      loot() { this.playTone(620, 'sine', 0.12, 0.08, 980); },
-      sell() { this.playTone(750, 'sine', 0.15, 0.09, 1200); },
-      die() { this.playTone(190, 'sawtooth', 0.5, 0.1, 40); }
-    };
-
-    // ===================== БАЗА ДАННЫХ ПРЕДМЕТОВ =====================
-    const RARITY_COLOR = {
-      common: '#22c55e',
-      rare: '#3b82f6',
-      epic: '#a855f7',
-      legendary: '#f97316',
-      mythic: '#ef4444'
-    };
-    const RARITY_NAME = {
-      common: 'Обычное',
-      rare: 'Редкое',
-      epic: 'Эпическое',
-      legendary: 'Легендарное',
-      mythic: 'Мифическое'
-    };
-
-    const WEAPONS = [
-      { id: 'pm', name: 'Пистолет ПМ', rarity: 'common', price: 0, dmg: 18, rate: 300, range: 360, mag: 12, reload: 1000, speed: 650, color: '#94a3b8' },
-      { id: 'ump', name: 'UMP-45 (ПП)', rarity: 'common', price: 1200, dmg: 20, rate: 145, range: 390, mag: 25, reload: 1300, speed: 700, color: '#22c55e' },
-      { id: 'vector', name: 'Vector (ПП)', rarity: 'rare', price: 3200, dmg: 19, rate: 85, range: 370, mag: 30, reload: 1250, speed: 740, color: '#3b82f6' },
-      { id: 'akm', name: 'AKM (Автомат)', rarity: 'rare', price: 4800, dmg: 32, rate: 165, range: 500, mag: 30, reload: 1600, speed: 800, color: '#3b82f6' },
-      { id: 'm416', name: 'M416 (Кобра)', rarity: 'epic', price: 9500, dmg: 34, rate: 120, range: 540, mag: 35, reload: 1450, speed: 860, color: '#a855f7' },
-      { id: 'mk14', name: 'MK14 (Снайпер)', rarity: 'legendary', price: 18000, dmg: 78, rate: 360, range: 720, mag: 14, reload: 1800, speed: 1050, color: '#f97316' },
-      { id: 'awm', name: 'AWM (Высший)', rarity: 'legendary', price: 24000, dmg: 135, rate: 750, range: 820, mag: 7, reload: 2100, speed: 1200, color: '#f97316' },
-      { id: 'm249', name: 'M249 (Мифик)', rarity: 'mythic', price: 42000, dmg: 44, rate: 95, range: 580, mag: 80, reload: 2400, speed: 920, color: '#ef4444' }
-    ];
-
-    const ARMORS = [
-  
+    <div class="controls-right">
+      <div class="action-col">
+        <button id="btn-loot" class="ctrl-btn loot" type="button">📦 ОТКРЫТЬ</button>
+        <div style="display:flex;gap:8px">
+          <button id="btn-med" class="ctrl-btn med" ty
