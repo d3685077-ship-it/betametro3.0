@@ -1,598 +1,348 @@
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>betametro 0.5</title>
+  <title>Metro Royale 2D — Мобильный шутер</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #0f1722;
+      background-color: #0b0e11;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
       touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      font-family: system-ui, -apple-system, sans-serif;
     }
-
-    #game-canvas {
+    .tactical-card {
+      background: linear-gradient(145deg, #161b22 0%, #0f1318 100%);
+      border: 1px solid #2b3440;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #0b0e11;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-primary:active { transform: scale(0.96); filter: brightness(0.92); }
+    .btn-secondary {
+      background: linear-gradient(180deg, #27303d 0%, #1a2029 100%);
+      border: 1px solid #3c4859;
+      color: #e2e8f0;
+      font-weight: 700;
+      transition: transform 0.1s ease;
+    }
+    .btn-secondary:active { transform: scale(0.96); }
+    .rarity-common { border-color: #22c55e; color: #4ade80; }
+    .rarity-rare { border-color: #3b82f6; color: #60a5fa; }
+    .rarity-epic { border-color: #a855f7; color: #c084fc; }
+    .rarity-legendary { border-color: #f97316; color: #fb923c; }
+    .rarity-mythic { border-color: #ef4444; color: #f87171; }
+    .bg-rarity-common { background: rgba(34, 197, 94, 0.15); }
+    .bg-rarity-rare { background: rgba(59, 130, 246, 0.15); }
+    .bg-rarity-epic { background: rgba(168, 85, 247, 0.15); }
+    .bg-rarity-legendary { background: rgba(249, 115, 22, 0.15); }
+    .bg-rarity-mythic { background: rgba(239, 68, 68, 0.2); }
+    #gameCanvas {
       display: block;
       width: 100%;
       height: 100%;
+      background: #141a14;
     }
-
-    #fire-btn {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      width: 96px;
-      height: 96px;
-      border-radius: 999px;
-      border: 3px solid #ffd466;
-      background: rgba(214, 72, 56, 0.88);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      z-index: 900;
-      touch-action: none;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    }
-
-    #fire-btn.active {
-      transform: scale(0.94);
-      background: rgba(245, 110, 65, 0.98);
-    }
-
-    #fire-btn:disabled {
-      opacity: 0.35;
-      pointer-events: none;
-    }
-
-    #raid-summary-overlay {
-      position: fixed;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(10, 14, 20, 0.85);
-      z-index: 9999;
-    }
-
-    #raid-summary-card {
-      width: min(84vw, 440px);
-      padding: 24px;
-      border-radius: 18px;
-      background: #181e28;
-      border: 2px solid #506076;
-      color: #fff;
-      text-align: center;
-    }
-
-    #raid-summary-title {
-      margin: 0 0 14px;
-      font-size: 26px;
-      font-weight: 800;
-    }
-
-    .raid-win { color: #5ce88a; }
-    .raid-lose { color: #f05c5c; }
-    .raid-row { margin: 8px 0; font-size: 18px; }
-
-    #new-raid-btn {
-      margin-top: 18px;
-      width: 100%;
-      padding: 14px 18px;
-      border: 0;
-      border-radius: 12px;
-      font-size: 18px;
-      font-weight: 700;
-      color: #fff;
-      cursor: pointer;
-      background: #2e9e5b;
-    }
-
-    #js-error-box {
-      display: none;
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      z-index: 100000;
-      padding: 12px;
-      border-radius: 10px;
-      background: #261014;
-      color: #ff9aa2;
-      border: 1px solid #c44a4a;
-      font-size: 12px;
-      white-space: pre-wrap;
-    }
+    /* Custom scrollbar for shop/stash */
+    .scroll-area::-webkit-scrollbar { width: 5px; }
+    .scroll-area::-webkit-scrollbar-track { background: #0f1318; }
+    .scroll-area::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
   </style>
 </head>
-<body>
-  <canvas id="game-canvas"></canvas>
-  <button id="fire-btn" type="button">ОГОНЬ</button>
-  <pre id="js-error-box"></pre>
+<body class="relative w-full h-full">
 
-  <div id="raid-summary-overlay">
-    <div id="raid-summary-card">
-      <h2 id="raid-summary-title"></h2>
-      <div class="raid-row">Вынесено лута: <strong id="sum-loot">0</strong></div>
-      <div class="raid-row">Убито ботов: <strong id="sum-kills">0</strong></div>
-      <div class="raid-row">Остаток HP: <strong id="sum-hp">0</strong></div>
-      <div class="raid-row">Общий схрон: <strong id="sum-stash">0</strong></div>
-      <button id="new-raid-btn" type="button">Новый рейд</button>
+  <!-- Уведомление (Toast) вместо alert() -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900/95 border border-amber-500/70 text-amber-300 px-4 py-2 rounded-xl text-sm font-bold shadow-2xl text-center max-w-[90vw]"></div>
+
+  <!-- ================= ЭКРАН: ЛОББИ ================= -->
+  <div id="screen-lobby" class="absolute inset-0 flex flex-col bg-[radial-gradient(circle_at_top,#1f2937_0%,#0b0e11_70%)] p-3 sm:p-5 overflow-hidden">
+    <!-- Верхняя панель -->
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500 flex items-center justify-center text-xl">🪖</div>
+        <div>
+          <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Оператор</div>
+          <div class="text-sm sm:text-base font-black text-white flex items-center gap-2">
+            <span>УР. <span id="lobby-level">1</span></span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-400">XP <span id="lobby-xp">0</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="tactical-card px-3 py-1.5 rounded-xl text-right">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Metro Cash</div>
+          <div class="text-sm sm:text-base font-black text-emerald-400">$<span id="lobby-cash">0</span></div>
+        </div>
+        <button id="btn-sound-lobby" class="btn-secondary w-10 h-10 rounded-xl flex items-center justify-center text-lg" title="Звук">🔊</button>
+      </div>
+    </div>
+
+    <!-- Центральная часть лобби -->
+    <div class="flex-1 flex flex-col lg:flex-row items-center justify-center gap-4 my-3 overflow-y-auto scroll-area">
+      <!-- Карточка экипированного бойца -->
+      <div class="tactical-card rounded-2xl p-4 w-full max-w-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase font-bold text-slate-400">Снаряжение бойца</span>
+          <span class="text-xs font-bold text-amber-400">Склад: $<span id="lobby-stash-val">0</span></span>
+        </div>
+        <div class="flex items-center gap-4 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+          <div class="text-5xl">🧑‍✈️</div>
+          <div class="flex-1 space-y-1 text-xs">
+            <div><span class="text-slate-400">Оружие:</span> <span id="eq-weapon-name" class="font-bold text-white">-</span></div>
+            <div><span class="text-slate-400">Броня:</span> <span id="eq-armor-name" class="font-bold text-white">-</span></div>
+            <div><span class="text-slate-400">Шлем:</span> <span id="eq-helmet-name" class="font-bold text-white">-</span></div>
+            <div><span class="text-slate-400">Аптечки:</span> <span id="eq-medkits" class="font-bold text-emerald-400">0 шт.</span></div>
+          </div>
+        </div>
+        <!-- Выбор карты -->
+        <div>
+          <div class="text-xs uppercase font-bold text-slate-400 mb-2">Выбор зоны высадки</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="selectMap('blockade')" id="map-btn-blockade" class="p-2.5 rounded-xl border-2 border-amber-500 bg-amber-500/10 text-left transition">
+              <div class="text-xs font-black text-amber-400">Старая блокада</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Сложность: Норм • Босс: 1</div>
+            </button>
+            <button onclick="selectMap('base')" id="map-btn-base" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/40 text-left transition">
+              <div class="text-xs font-black text-red-400">Заброшенная база</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Сложность: Хард • +Лут</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Кнопки навигации -->
+      <div class="w-full max-w-sm flex flex-col gap-3">
+        <button onclick="startRaid()" class="btn-primary w-full py-4 rounded-2xl text-xl flex items-center justify-center gap-2">
+          <span>⚔️</span> В БОЙ
+        </button>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="openScreen('shop')" class="btn-secondary py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
+            <span>🛒</span> МАГАЗИН
+          </button>
+          <button onclick="openScreen('stash')" class="btn-secondary py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
+            <span>🎒</span> СКЛАД
+          </button>
+        </div>
+        <div class="tactical-card rounded-xl p-3 text-[11px] text-slate-400 leading-relaxed">
+          <b class="text-slate-200">Совет:</b> Лутай ящики и сейфы, победи <b class="text-red-400">Босса</b> и доберись до <b class="text-emerald-400">зеленой зоны эвакуации</b>. При гибели весь лут из рейда теряется!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ЭКРАН: МАГАЗИН ================= -->
+  <div id="screen-shop" class="hidden absolute inset-0 flex flex-col bg-[#0b0e11] p-3 sm:p-5">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+      <button onclick="openScreen('lobby')" class="btn-secondary px-3 py-2 rounded-xl text-sm">← Назад</button>
+      <div class="font-black text-base sm:text-lg text-amber-400 uppercase">🛒 Магазин</div>
+      <div class="text-sm font-black text-emerald-400">$<span id="shop-cash">0</span></div>
+    </div>
+    <!-- Вкладки магазина -->
+    <div class="flex gap-2 my-3">
+      <button onclick="renderShop('weapons')" id="tab-weapons" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950">Оружие</button>
+      <button onclick="renderShop('armor')" id="tab-armor" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Броня/Шлемы</button>
+      <button onclick="renderShop('supplies')" id="tab-supplies" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Расходники</button>
+    </div>
+    <div id="shop-items" class="flex-1 overflow-y-auto scroll-area grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-4"></div>
+  </div>
+
+  <!-- ================= ЭКРАН: СКЛАД ================= -->
+  <div id="screen-stash" class="hidden absolute inset-0 flex flex-col bg-[#0b0e11] p-3 sm:p-5">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+      <button onclick="openScreen('lobby')" class="btn-secondary px-3 py-2 rounded-xl text-sm">← Назад</button>
+      <div class="font-black text-base sm:text-lg text-amber-400 uppercase">🎒 Склад</div>
+      <div class="text-sm font-black text-emerald-400">$<span id="stash-cash">0</span></div>
+    </div>
+    <div class="flex gap-2 my-3">
+      <button onclick="renderStash('loot')" id="stab-loot" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950">Трофеи (Продать)</button>
+      <button onclick="renderStash('gear')" id="stab-gear" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300">Мое снаряжение</button>
+    </div>
+    <div id="stash-sell-all-bar" class="hidden mb-2 flex items-center justify-between bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">
+      <span class="text-xs text-slate-300">Общая ценность лута: <b class="text-emerald-400">$<span id="stash-total-loot">0</span></b></span>
+      <button onclick="sellAllLoot()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Продать всё</button>
+    </div>
+    <div id="stash-items" class="flex-1 overflow-y-auto scroll-area grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-4"></div>
+  </div>
+
+  <!-- ================= ЭКРАН: БОЕВАЯ КАРТА (RAID) ================= -->
+  <div id="screen-game" class="hidden absolute inset-0 overflow-hidden bg-black">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD: Верхняя панель -->
+    <div class="pointer-events-none absolute top-2 left-2 right-2 flex items-start justify-between gap-2 z-20">
+      <!-- Здоровье, броня, патроны -->
+      <div class="bg-slate-950/75 backdrop-blur-sm border border-slate-700/80 rounded-xl p-2 min-w-[155px] sm:min-w-[190px]">
+        <div class="flex justify-between text-[10px] font-bold text-slate-300 mb-0.5">
+          <span>HP</span><span id="hud-hp-text">100/100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+          <div id="hud-hp-bar" class="h-full bg-emerald-500 transition-all duration-100" style="width:100%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[10px] font-bold text-slate-300">
+          <span class="text-amber-400" id="hud-weapon">PM</span>
+          <span id="hud-ammo">12/12</span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
+          <span>Лут: <b class="text-emerald-400" id="hud-loot-val">$0</b></span>
+          <span>Броня: <b class="text-sky-400" id="hud-armor">0</b></span>
+        </div>
+      </div>
+
+      <!-- Таймер и полоска Босса -->
+      <div class="flex flex-col items-center gap-1.5 flex-1 max-w-xs">
+        <div class="bg-slate-950/75 border border-slate-700/80 px-3 py-1 rounded-xl text-xs sm:text-sm font-black tracking-wider text-amber-400" id="hud-timer">04:00</div>
+        <div id="boss-hud" class="hidden w-full bg-slate-950/85 border border-red-600/80 px-2.5 py-1 rounded-xl">
+          <div class="flex justify-between text-[10px] font-black text-red-400 mb-0.5">
+            <span>☠️ БОСС: КОМАНДИР</span>
+            <span id="boss-hp-text">0/0</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="boss-hp-bar" class="h-full bg-red-500 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Мини-карта -->
+      <div class="flex flex-col items-end gap-1.5">
+        <canvas id="minimap" width="96" height="96" class="rounded-xl border border-slate-600/90 bg-slate-950/80 shadow-lg w-20 h-20 sm:w-24 sm:h-24"></canvas>
+        <button id="btn-sound-game" class="pointer-events-auto bg-slate-950/75 border border-slate-700 w-8 h-8 rounded-lg flex items-center justify-center text-sm">🔊</button>
+      </div>
+    </div>
+
+    <!-- Прогресс эвакуации -->
+    <div id="evac-banner" class="hidden pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 bg-emerald-950/90 border border-emerald-400 px-4 py-2 rounded-xl text-center shadow-2xl">
+      <div class="text-xs font-black text-emerald-300 uppercase">Эвакуация через</div>
+      <div class="text-2xl font-black text-white" id="evac-timer">4.0с</div>
+    </div>
+
+    <!-- СЕНСОРНОЕ УПРАВЛЕНИЕ -->
+    <!-- Левый джойстик (ходьба) -->
+    <div id="joy-move" class="absolute bottom-5 left-5 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-900/45 border-2 border-slate-500/50 z-30 flex items-center justify-center">
+      <div id="joy-move-knob" class="w-12 h-12 rounded-full bg-amber-500/80 border-2 border-amber-200 shadow-lg pointer-events-none"></div>
+    </div>
+
+    <!-- Правый блок кнопок (стрельба, лут, перезарядка, аптечка) -->
+    <div class="absolute bottom-5 right-5 z-30 flex flex-col items-end gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <button id="btn-loot" class="hidden px-4 py-2.5 rounded-2xl bg-amber-500 text-slate-950 font-black text-xs shadow-xl border-2 border-amber-200 animate-pulse">📦 ОТКРЫТЬ</button>
+        <button id="btn-medkit" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-700/85 border-2 border-emerald-400 flex flex-col items-center justify-center text-white font-bold shadow-lg active:scale-95">
+          <span class="text-base leading-none">➕</span>
+          <span class="text-[10px]" id="btn-medkit-cnt">0</span>
+        </button>
+        <button id="btn-reload" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-800/85 border-2 border-slate-400 flex items-center justify-center text-lg text-white font-bold shadow-lg active:scale-95">🔄</button>
+      </div>
+      <!-- Кнопка/джойстик стрельбы -->
+      <div id="btn-fire" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-600/80 border-4 border-red-300 flex items-center justify-center text-2xl font-black text-white shadow-[0_0_25px_rgba(239,68,68,0.5)] active:scale-95">
+        🔥
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= МОДАЛКА РЕЗУЛЬТАТА РЕЙДА ================= -->
+  <div id="screen-result" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="tactical-card rounded-2xl p-5 w-full max-w-sm text-center border-2" id="result-card">
+      <div class="text-4xl mb-2" id="result-icon">🚁</div>
+      <h2 class="text-2xl font-black uppercase mb-1" id="result-title">Эвакуация!</h2>
+      <p class="text-xs text-slate-400 mb-4" id="result-sub">Вы успешно вынесли трофеи на склад.</p>
+      <div class="bg-slate-900/80 rounded-xl p-3 text-xs space-y-1.5 mb-4 text-left border border-slate-800">
+        <div class="flex justify-between"><span class="text-slate-400">Убито врагов:</span><b id="res-kills" class="text-white">0</b></div>
+        <div class="flex justify-between"><span class="text-slate-400">Ценность лута:</span><b id="res-loot" class="text-emerald-400">$0</b></div>
+        <div class="flex justify-between"><span class="text-slate-400">Бонус XP:</span><b id="res-xp" class="text-amber-400">+0</b></div>
+      </div>
+      <button onclick="openScreen('lobby')" class="btn-primary w-full py-3 rounded-xl text-base">В ЛОББИ</button>
     </div>
   </div>
 
   <script>
-    const errBox = document.getElementById("js-error-box");
-    function showErr(text) {
-      if (!errBox) return;
-      errBox.style.display = "block";
-      errBox.textContent = text;
-    }
-    window.addEventListener("error", (e) => {
-      showErr(`ERR: ${e.message} @ ${e.lineno || 0}`);
-    });
-
-    const canvas = document.getElementById("game-canvas");
-    const ctx = canvas.getContext("2d");
-    const fireBtn = document.getElementById("fire-btn");
-
-    function syncSize() {
-      const w = canvas.clientWidth || window.innerWidth || 800;
-      const h = canvas.clientHeight || window.innerHeight || 480;
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-      return { w, h };
-    }
-
-    const raidState = {
-      finished: false,
-      outcome: "NONE",
-      hp: 100,
-      loot: 0,
-      kills: 0
+    // ===================== ЗВУКОВОЙ ДВИЖОК (Web Audio API) =====================
+    const AudioSys = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      toggle() {
+        this.enabled = !this.enabled;
+        const icon = this.enabled ? '🔊' : '🔇';
+        document.getElementById('btn-sound-lobby').textContent = icon;
+        document.getElementById('btn-sound-game').textContent = icon;
+      },
+      playTone(freq, type, dur, vol = 0.08, endFreq = null) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      shoot(heavy = false) {
+        this.playTone(heavy ? 140 : 280, 'sawtooth', heavy ? 0.14 : 0.08, 0.07, 45);
+      },
+      hit() { this.playTone(520, 'triangle', 0.06, 0.06, 180); },
+      reload() { this.playTone(300, 'square', 0.12, 0.04, 600); },
+      loot() { this.playTone(620, 'sine', 0.12, 0.08, 980); },
+      sell() { this.playTone(750, 'sine', 0.15, 0.09, 1200); },
+      die() { this.playTone(190, 'sawtooth', 0.5, 0.1, 40); }
     };
 
-    const world = {
-      player: { x: 120, y: 240, r: 18, hp: 100, speed: 250, aimX: 1, aimY: 0 },
-      extraction: { x: 680, y: 240, r: 66, duration: 3.0, progress: 0, active: false },
-      bots: [],
-      bullets: [],
-      lootDrops: [],
-      lastDamageTime: 0,
-      lastShotTime: 0,
-      damageFlash: 0,
-      hitMarker: null
+    // ===================== БАЗА ДАННЫХ ПРЕДМЕТОВ =====================
+    const RARITY_COLOR = {
+      common: '#22c55e',
+      rare: '#3b82f6',
+      epic: '#a855f7',
+      legendary: '#f97316',
+      mythic: '#ef4444'
+    };
+    const RARITY_NAME = {
+      common: 'Обычное',
+      rare: 'Редкое',
+      epic: 'Эпическое',
+      legendary: 'Легендарное',
+      mythic: 'Мифическое'
     };
 
-    function spawnBots() {
-      const { w, h } = syncSize();
-      world.extraction.x = Math.max(140, w - 120);
-      world.extraction.y = h * 0.5;
-      world.bots = [
-        { id: 1, x: w * 0.52, y: h * 0.35, r: 18, hp: 60, alive: true, lootDropped: false, lootValue: 250 },
-        { id: 2, x: w * 0.65, y: h * 0.72, r: 18, hp: 60, alive: true, lootDropped: false, lootValue: 250 }
-      ];
-      world.bullets = [];
-      world.lootDrops = [];
-    }
+    const WEAPONS = [
+      { id: 'pm', name: 'Пистолет ПМ', rarity: 'common', price: 0, dmg: 18, rate: 300, range: 360, mag: 12, reload: 1000, speed: 650, color: '#94a3b8' },
+      { id: 'ump', name: 'UMP-45 (ПП)', rarity: 'common', price: 1200, dmg: 20, rate: 145, range: 390, mag: 25, reload: 1300, speed: 700, color: '#22c55e' },
+      { id: 'vector', name: 'Vector (ПП)', rarity: 'rare', price: 3200, dmg: 19, rate: 85, range: 370, mag: 30, reload: 1250, speed: 740, color: '#3b82f6' },
+      { id: 'akm', name: 'AKM (Автомат)', rarity: 'rare', price: 4800, dmg: 32, rate: 165, range: 500, mag: 30, reload: 1600, speed: 800, color: '#3b82f6' },
+      { id: 'm416', name: 'M416 (Кобра)', rarity: 'epic', price: 9500, dmg: 34, rate: 120, range: 540, mag: 35, reload: 1450, speed: 860, color: '#a855f7' },
+      { id: 'mk14', name: 'MK14 (Снайпер)', rarity: 'legendary', price: 18000, dmg: 78, rate: 360, range: 720, mag: 14, reload: 1800, speed: 1050, color: '#f97316' },
+      { id: 'awm', name: 'AWM (Высший)', rarity: 'legendary', price: 24000, dmg: 135, rate: 750, range: 820, mag: 7, reload: 2100, speed: 1200, color: '#f97316' },
+      { id: 'm249', name: 'M249 (Мифик)', rarity: 'mythic', price: 42000, dmg: 44, rate: 95, range: 580, mag: 80, reload: 2400, speed: 920, color: '#ef4444' }
+    ];
 
-    function resetEntitiesForRaid() {
-      const { h } = syncSize();
-      world.player.x = 120;
-      world.player.y = h * 0.5;
-      world.player.hp = 100;
-      world.player.aimX = 1;
-      world.player.aimY = 0;
-      world.extraction.progress = 0;
-      world.extraction.active = false;
-      world.lastDamageTime = 0;
-      world.lastShotTime = 0;
-      world.damageFlash = 0;
-      world.hitMarker = null;
-      fireBtn.disabled = false;
-      spawnBots();
-    }
-
-    resetEntitiesForRaid();
-
-    // Левый стик для движения
-    const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
-    canvas.addEventListener("touchstart", (e) => {
-      if (raidState.finished) return;
-      const t = e.changedTouches[0];
-      if (!joy.active && t.clientX < canvas.width * 0.65) {
-        joy.active = true;
-        joy.id = t.identifier;
-        joy.ox = t.clientX;
-        joy.oy = t.clientY;
-        joy.dx = 0;
-        joy.dy = 0;
-      }
-    }, { passive: true });
-
-    canvas.addEventListener("touchmove", (e) => {
-      if (!joy.active || raidState.finished) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === joy.id) {
-          const vx = t.clientX - joy.ox;
-          const vy = t.clientY - joy.oy;
-          const len = Math.hypot(vx, vy) || 1;
-          const maxR = 65;
-          const c = Math.min(len, maxR);
-          joy.dx = (vx / len) * (c / maxR);
-          joy.dy = (vy / len) * (c / maxR);
-          if (len > 8) {
-            world.player.aimX = vx / len;
-            world.player.aimY = vy / len;
-          }
-        }
-      }
-    }, { passive: true });
-
-    function endJoy(e) {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joy.id) {
-          joy.active = false;
-          joy.id = null;
-          joy.dx = 0;
-          joy.dy = 0;
-        }
-      }
-    }
-    canvas.addEventListener("touchend", endJoy, { passive: true });
-    canvas.addEventListener("touchcancel", endJoy, { passive: true });
-
-    // Кнопка ОГОНЬ (поддержка удержания)
-    let firing = false;
-    function setFiring(state) {
-      firing = state && !raidState.finished;
-      fireBtn.classList.toggle("active", firing);
-    }
-
-    fireBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      setFiring(true);
-      tryFire(performance.now());
-    });
-    window.addEventListener("pointerup", () => setFiring(false));
-    window.addEventListener("pointercancel", () => setFiring(false));
-
-    function findNearestBot() {
-      let best = null;
-      let bestDist = Infinity;
-      for (const bot of world.bots) {
-        if (!bot.alive) continue;
-        const d = Math.hypot(bot.x - world.player.x, bot.y - world.player.y);
-        if (d < bestDist) {
-          bestDist = d;
-          best = bot;
-        }
-      }
-      return best;
-    }
-
-    function tryFire(now) {
-      if (raidState.finished) return;
-      if (now - world.lastShotTime < 220) return;
-      world.lastShotTime = now;
-
-      const p = world.player;
-      const target = findNearestBot();
-      let dirX = p.aimX;
-      let dirY = p.aimY;
-
-      if (target) {
-        const dx = target.x - p.x;
-        const dy = target.y - p.y;
-        const len = Math.hypot(dx, dy) || 1;
-        dirX = dx / len;
-        dirY = dy / len;
-        p.aimX = dirX;
-        p.aimY = dirY;
-      }
-
-      const speed = 640;
-      world.bullets.push({
-        x: p.x + dirX * (p.r + 6),
-        y: p.y + dirY * (p.r + 6),
-        vx: dirX * speed,
-        vy: dirY * speed,
-        r: 5,
-        damage: 30,
-        life: 1.1
-      });
-    }
-
-    function finishRaid(outcome) {
-      if (raidState.finished) return;
-      raidState.finished = true;
-      raidState.outcome = outcome;
-      firing = false;
-      fireBtn.classList.remove("active");
-      fireBtn.disabled = true;
-      world.extraction.active = false;
-
-      const isWin = outcome === "EXTRACTED";
-      const extractedLoot = isWin
-        ? Math.max(0, raidState.loot)
-        : Math.floor(Math.max(0, raidState.loot) * 0.25);
-      const hpLeft = isWin ? Math.max(0, world.player.hp) : 0;
-
-      const payload = { outcome, extractedLoot, kills: raidState.kills, hpLeft };
-      if (window.AndroidRaid && typeof window.AndroidRaid.onRaidFinished === "function") {
-        try { window.AndroidRaid.onRaidFinished(JSON.stringify(payload)); } catch (_) {}
-      }
-
-      let stash = extractedLoot;
-      if (window.AndroidRaid && typeof window.AndroidRaid.getStashLoot === "function") {
-        try { stash = window.AndroidRaid.getStashLoot(); } catch (_) {}
-      }
-
-      const titleEl = document.getElementById("raid-summary-title");
-      titleEl.textContent = isWin ? "ЭВАКУАЦИЯ УСПЕШНА" : "РЕЙД ПРОВАЛЕН";
-      titleEl.className = isWin ? "raid-win" : "raid-lose";
-
-      document.getElementById("sum-loot").textContent = extractedLoot;
-      document.getElementById("sum-kills").textContent = raidState.kills;
-      document.getElementById("sum-hp").textContent = hpLeft;
-      document.getElementById("sum-stash").textContent = stash;
-
-      const btn = document.getElementById("new-raid-btn");
-      btn.style.background = isWin ? "#2e9e5b" : "#c44a4a";
-
-      document.getElementById("raid-summary-overlay").style.display = "flex";
-    }
-
-    function startNewRaid() {
-      raidState.finished = false;
-      raidState.outcome = "NONE";
-      raidState.hp = 100;
-      raidState.loot = 0;
-      raidState.kills = 0;
-      joy.active = false;
-      joy.dx = 0;
-      joy.dy = 0;
-      firing = false;
-      fireBtn.classList.remove("active");
-
-      resetEntitiesForRaid();
-      document.getElementById("raid-summary-overlay").style.display = "none";
-    }
-    document.getElementById("new-raid-btn").addEventListener("click", startNewRaid);
-
-    let last = performance.now();
-    function loop(now) {
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-
-      const { w, h } = syncSize();
-      if (w > 0 && h > 0) {
-        if (world.damageFlash > 0) {
-          world.damageFlash = Math.max(0, world.damageFlash - dt * 5.5);
-        }
-
-        if (!raidState.finished) {
-          if (firing) {
-            tryFire(now);
-          }
-
-          const p = world.player;
-          p.x = Math.max(p.r, Math.min(w - p.r, p.x + joy.dx * p.speed * dt));
-          p.y = Math.max(p.r, Math.min(h - p.r, p.y + joy.dy * p.speed * dt));
-
-          // Движение пуль и попадания
-          for (let i = world.bullets.length - 1; i >= 0; i--) {
-            const b = world.bullets[i];
-            b.x += b.vx * dt;
-            b.y += b.vy * dt;
-            b.life -= dt;
-
-            let hit = false;
-            for (const bot of world.bots) {
-              if (!bot.alive) continue;
-              const dx = bot.x - b.x;
-              const dy = bot.y - b.y;
-              if (Math.hypot(dx, dy) <= bot.r + b.r) {
-                hit = true;
-                bot.hp -= b.damage;
-                const len = Math.hypot(b.vx, b.vy) || 1;
-                bot.x += (b.vx / len) * 14;
-                bot.y += (b.vy / len) * 14;
-                world.hitMarker = { x: bot.x, y: bot.y, until: now + 130 };
-
-                if (bot.hp <= 0) {
-                  bot.hp = 0;
-                  bot.alive = false;
-                  raidState.kills += 1;
-                  if (!bot.lootDropped) {
-                    bot.lootDropped = true;
-                    world.lootDrops.push({ x: bot.x, y: bot.y, size: 24, value: bot.lootValue });
-                  }
-                }
-                break;
-              }
-            }
-
-            if (hit || b.life <= 0 || b.x < 0 || b.x > w || b.y < 0 || b.y > h) {
-              world.bullets.splice(i, 1);
-            }
-          }
-
-          // Боты
-          for (const bot of world.bots) {
-            if (!bot.alive) continue;
-            const dx = p.x - bot.x;
-            const dy = p.y - bot.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            bot.x += (dx / dist) * 90 * dt;
-            bot.y += (dy / dist) * 90 * dt;
-
-            if (dist <= p.r + bot.r && now - world.lastDamageTime > 800) {
-              world.lastDamageTime = now;
-              world.damageFlash = 1;
-              p.hp = Math.max(0, p.hp - 25);
-            }
-          }
-
-          // Подбор лута
-          for (let i = world.lootDrops.length - 1; i >= 0; i--) {
-            const drop = world.lootDrops[i];
-            if (Math.hypot(p.x - drop.x, p.y - drop.y) <= p.r + drop.size) {
-              raidState.loot += drop.value;
-              world.lootDrops.splice(i, 1);
-            }
-          }
-
-          raidState.hp = p.hp;
-          if (p.hp <= 0) {
-            world.extraction.active = false;
-            world.extraction.progress = 0;
-            finishRaid("DEAD");
-          } else {
-            const distExit = Math.hypot(p.x - world.extraction.x, p.y - world.extraction.y);
-            if (distExit <= world.extraction.r + p.r) {
-              world.extraction.active = true;
-              world.extraction.progress = Math.min(
-                world.extraction.duration,
-                world.extraction.progress + dt
-              );
-              if (world.extraction.progress >= world.extraction.duration) {
-                finishRaid("EXTRACTED");
-              }
-            } else {
-              world.extraction.active = false;
-              world.extraction.progress = 0;
-            }
-          }
-        }
-
-        ctx.fillStyle = "#0f1722";
-        ctx.fillRect(0, 0, w, h);
-
-        // Зона эвакуации + кольцо прогресса
-        ctx.beginPath();
-        ctx.arc(world.extraction.x, world.extraction.y, world.extraction.r, 0, Math.PI * 2);
-        ctx.fillStyle = world.extraction.active
-          ? "rgba(58, 214, 122, 0.30)"
-          : "rgba(46, 158, 91, 0.20)";
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#3ad67a";
-        ctx.stroke();
-
-        if (world.extraction.progress > 0) {
-          const ratio = world.extraction.progress / world.extraction.duration;
-          ctx.beginPath();
-          ctx.arc(
-            world.extraction.x,
-            world.extraction.y,
-            world.extraction.r + 7,
-            -Math.PI / 2,
-            -Math.PI / 2 + Math.PI * 2 * ratio
-          );
-          ctx.lineWidth = 6;
-          ctx.strokeStyle = "#5ce88a";
-          ctx.stroke();
-        }
-
-        // Лут
-        ctx.fillStyle = "#f2c300";
-        for (const drop of world.lootDrops) {
-          ctx.fillRect(drop.x - drop.size / 2, drop.y - drop.size / 2, drop.size, drop.size);
-        }
-
-        // Пули
-        ctx.fillStyle = "#ffe066";
-        for (const b of world.bullets) {
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Боты
-        ctx.fillStyle = "#e04848";
-        for (const bot of world.bots) {
-          if (!bot.alive) continue;
-          ctx.beginPath();
-          ctx.arc(bot.x, bot.y, bot.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Игрок + индикатор направления
-        const p = world.player;
-        ctx.fillStyle = "#3898ff";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x + p.aimX * (p.r + 12), p.y + p.aimY * (p.r + 12));
-        ctx.strokeStyle = "#9fd0ff";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // Маркер попадания
-        if (world.hitMarker && now < world.hitMarker.until) {
-          const hm = world.hitMarker;
-          const alpha = Math.max(0, (hm.until - now) / 130);
-          ctx.beginPath();
-          ctx.arc(hm.x, hm.y, 14, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(255, 224, 102, ${alpha.toFixed(2)})`;
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
-
-        // Вспышка урона
-        if (world.damageFlash > 0) {
-          ctx.fillStyle = `rgba(224, 50, 50, ${(world.damageFlash * 0.28).toFixed(3)})`;
-          ctx.fillRect(0, 0, w, h);
-        }
-
-        // HUD: HP-бар + счётчики
-        const hpRatio = Math.max(0, Math.min(1, world.player.hp / 100));
-        ctx.fillStyle = "rgba(255,255,255,0.16)";
-        ctx.fillRect(20, 16, 150, 22);
-        ctx.fillStyle = hpRatio > 0.5 ? "#3ad67a" : hpRatio > 0.25 ? "#f2c300" : "#e04848";
-        ctx.fillRect(20, 16, 150 * hpRatio, 22);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(20, 16, 150, 22);
-
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 14px system-ui, sans-serif";
-        ctx.fillText(`HP ${world.player.hp}`, 28, 32);
-
-        ctx.font = "bold 18px system-ui, sans-serif";
-        ctx.fillText(`Лут: ${raidState.loot}`, w * 0.36, 34);
-        ctx.fillText(`Убито: ${raidState.kills}`, w * 0.54, 34);
-
-        const extText = raidState.finished
-          ? `Итог: ${raidState.outcome}`
-          : world.extraction.active
-            ? `Эвакуация: ${world.extraction.progress.toFixed(1)}s / ${world.extraction.duration.toFixed(1)}s`
-            : "В рейде";
-        ctx.fillText(extText, Math.max(20, w - 260), 34);
-
-        if (joy.active) {
-          ctx.beginPath();
-          ctx.arc(joy.ox, joy.oy, 55, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(255,255,255,0.25)";
-          ctx.stroke();
-        }
-      }
-
-      requestAnimationFrame(loop);
-    }
-
-    requestAnimationFrame(loop);
-  </script>
-</body>
-</html>
+    const ARMORS = [
+  
