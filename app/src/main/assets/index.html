@@ -1,814 +1,171 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Metro Royale 2D</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      background: #0b0e11;
-      color: #f1f5f9;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-      border: none;
-      outline: none;
-    }
-
-    /* Экраны: неактивные строго скрыты и не перехватывают клики */
-    .screen {
-      display: none !important;
-      pointer-events: none !important;
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      flex-direction: column;
-    }
-
-    .screen.active {
-      display: flex !important;
-      pointer-events: auto !important;
-    }
-
-    /* ================= ЛОББИ ================= */
-    #screen-lobby {
-      background: radial-gradient(circle at top, #1f2735 0%, #0b0e11 75%);
-    }
-
-    .topbar {
-      height: 44px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 10px;
-      background: #10151d;
-      border-bottom: 1px solid #2a3342;
-      gap: 8px;
-    }
-
-    .profile {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .avatar {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
-      background: rgba(245, 158, 11, 0.2);
-      border: 1px solid #f59e0b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-    }
-
-    .profile-info {
-      line-height: 1.1;
-    }
-
-    .profile-label {
-      font-size: 9px;
-      color: #94a3b8;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }
-
-    .profile-stats {
-      font-size: 12px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .xp-badge {
-      font-size: 10px;
-      background: #1e293b;
-      color: #fbbf24;
-      padding: 1px 5px;
-      border-radius: 4px;
-    }
-
-    .top-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .cash-box {
-      background: #0b0e11;
-      border: 1px solid #2a3342;
-      border-radius: 7px;
-      padding: 2px 8px;
-      text-align: right;
-      line-height: 1.1;
-    }
-
-    .cash-label {
-      font-size: 8px;
-      color: #94a3b8;
-      font-weight: 700;
-    }
-
-    .cash-val {
-      font-size: 13px;
-      font-weight: 900;
-      color: #34d399;
-    }
-
-    .icon-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 7px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #fff;
-      font-size: 15px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .icon-btn:active { transform: scale(0.92); }
-
-    /* Навигационные вкладки */
-    .tabs {
-      height: 36px;
-      flex-shrink: 0;
-      display: flex;
-      gap: 6px;
-      padding: 4px 10px;
-      background: #0d1117;
-      border-bottom: 1px solid #1e293b;
-    }
-
-    .tab-btn {
-      flex: 1;
-      border-radius: 7px;
-      background: #1a2230;
-      border: 1px solid #2a3342;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-    }
-
-    .tab-btn.active {
-      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
-      color: #0b0e11;
-      border-color: #fde68a;
-    }
-
-    .tab-panel {
-      display: none !important;
-      flex: 1;
-      min-height: 0;
-      padding: 8px 10px;
-      overflow: hidden;
-    }
-
-    .tab-panel.active {
-      display: flex !important;
-      flex-direction: column;
-    }
-
-    /* Вкладка ВЫСАДКА: строго без скролла на 360px+ высоте */
-    #panel-deploy {
-      justify-content: center;
-      align-items: center;
-    }
-
-    .deploy-wrap {
-      width: 100%;
-      max-width: 680px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .eq-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 6px;
-      background: #151b24;
-      border: 1px solid #2a3342;
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 11px;
-    }
-
-    .map-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .map-card {
-      background: #151b24;
-      border: 2px solid #2a3342;
-      border-radius: 10px;
-      padding: 9px 11px;
-      text-align: left;
-      color: #f1f5f9;
-    }
-
-    .map-card.selected {
-      border-color: #f59e0b;
-      background: rgba(245, 158, 11, 0.14);
-    }
-
-    .map-card.hard.selected {
-      border-color: #ef4444;
-      background: rgba(239, 68, 68, 0.14);
-    }
-
-    .map-title {
-      font-size: 13px;
-      font-weight: 900;
-      margin-bottom: 2px;
-    }
-
-    .map-sub {
-      font-size: 10px;
-      color: #cbd5e1;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn-play {
-      width: 100%;
-      height: 46px;
-      border-radius: 10px;
-      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
-      color: #0b0e11;
-      font-size: 17px;
-      font-weight: 900;
-      letter-spacing: 0.06em;
-      box-shadow: 0 3px 14px rgba(245, 158, 11, 0.35);
-    }
-
-    .btn-play:active { transform: scale(0.98); }
-
-    /* МАГАЗИН и СКЛАД */
-    .subtabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 6px;
-      flex-shrink: 0;
-    }
-
-    .subtab-btn {
-      padding: 5px 11px;
-      border-radius: 7px;
-      background: #1a2230;
-      border: 1px solid #2a3342;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .subtab-btn.active {
-      background: #334155;
-      border-color: #f59e0b;
-      color: #fbbf24;
-    }
-
-    .scroll-grid {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-      gap: 7px;
-      padding-bottom: 8px;
-      align-content: start;
-    }
-
-    .item-card {
-      background: #151b24;
-      border: 1px solid #2a3342;
-      border-radius: 9px;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .item-title {
-      font-size: 12px;
-      font-weight: 800;
-      display: flex;
-      justify-content: space-between;
-      gap: 4px;
-    }
-
-    .item-meta {
-      font-size: 10px;
-      color: #94a3b8;
-    }
-
-    .item-btn {
-      width: 100%;
-      padding: 6px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      background: #f59e0b;
-      color: #0b0e11;
-    }
-
-    .item-btn.equipped { background: #10b981; color: #052e16; }
-    .item-btn.owned { background: #334155; color: #f8fafc; }
-    .item-btn.sell { background: #059669; color: #fff; }
-
-    .sell-all-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      background: #111827;
-      border: 1px solid #2a3342;
-      border-radius: 7px;
-      padding: 5px 10px;
-      margin-bottom: 6px;
-      font-size: 11px;
-      flex-shrink: 0;
-    }
-
-    .sell-all-bar.show { display: flex; }
-
-    /* ================= БОЙ ================= */
-    #screen-game {
-      background: #0f1410;
-    }
-
-    #gameCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-    }
-
-    .hud-top {
-      position: absolute;
-      top: 6px;
-      left: 6px;
-      right: 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      pointer-events: none;
-      gap: 6px;
-      z-index: 10;
-    }
-
-    .hud-card {
-      background: rgba(11, 14, 17, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 8px;
-      padding: 5px 8px;
-      min-width: 138px;
-    }
-
-    .hp-track {
-      width: 100%;
-      height: 6px;
-      background: #1e293b;
-      border-radius: 3px;
-      overflow: hidden;
-      margin: 2px 0 3px;
-    }
-
-    .hp-fill {
-      height: 100%;
-      background: #22c55e;
-      width: 100%;
-    }
-
-    .hud-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 10px;
-      font-weight: 700;
-      color: #e2e8f0;
-      gap: 6px;
-    }
-
-    .hud-center {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      flex: 1;
-      max-width: 240px;
-    }
-
-    .timer-pill {
-      background: rgba(11, 14, 17, 0.85);
-      border: 1px solid rgba(245, 158, 11, 0.6);
-      color: #fbbf24;
-      font-size: 11px;
-      font-weight: 900;
-      padding: 2px 9px;
-      border-radius: 7px;
-    }
-
-    .boss-bar-wrap {
-      display: none;
-      width: 100%;
-      background: rgba(20, 8, 8, 0.9);
-      border: 1px solid #ef4444;
-      border-radius: 7px;
-      padding: 3px 7px;
-    }
-
-    .boss-bar-wrap.show { display: block; }
-
-    .boss-track {
-      width: 100%;
-      height: 6px;
-      background: #2a1212;
-      border-radius: 3px;
-      overflow: hidden;
-      margin-top: 2px;
-    }
-
-    .boss-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #dc2626, #f97316);
-      width: 100%;
-    }
-
-    .hud-right {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-    }
-
-    #minimap {
-      width: 72px;
-      height: 72px;
-      border-radius: 7px;
-      border: 1px solid rgba(148, 163, 184, 0.55);
-      background: rgba(9, 13, 10, 0.9);
-    }
-
-    .hud-exit-btn {
-      pointer-events: auto;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: rgba(30, 41, 59, 0.92);
-      border: 1px solid #475569;
-      color: #f8fafc;
-      font-size: 10px;
-      font-weight: 800;
-    }
-
-    #evac-banner {
-      display: none;
-      position: absolute;
-      top: 66px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(6, 78, 59, 0.92);
-      border: 1px solid #34d399;
-      border-radius: 8px;
-      padding: 4px 12px;
-      text-align: center;
-      pointer-events: none;
-      z-index: 15;
-    }
-
-    #evac-banner.show { display: block; }
-
-    #joy-base {
-      position: absolute;
-      bottom: 14px;
-      left: 14px;
-      width: 98px;
-      height: 98px;
-      border-radius: 50%;
-      background: rgba(15, 23, 42, 0.45);
-      border: 2px solid rgba(148, 163, 184, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 20;
-      touch-action: none;
-    }
-
-    #joy-knob {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(245, 158, 11, 0.85);
-      border: 2px solid #fef3c7;
-      pointer-events: none;
-    }
-
-    .controls-right {
-      position: absolute;
-      bottom: 14px;
-      right: 14px;
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      z-index: 20;
-    }
-
-    .action-col {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      align-items: flex-end;
-    }
-
-    .ctrl-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: rgba(30, 41, 59, 0.88);
-      border: 2px solid rgba(148, 163, 184, 0.6);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 900;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
-    }
-
-    .ctrl-btn.med { background: rgba(6, 95, 70, 0.9); border-color: #34d399; }
-    .ctrl-btn.loot {
-      display: none;
-      width: auto;
-      padding: 0 11px;
-      background: #f59e0b;
-      border-color: #fef08a;
-      color: #0b0e11;
-      font-size: 11px;
-      height: 38px;
-    }
-    .ctrl-btn.loot.show { display: flex; }
-
-    #btn-fire {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      background: rgba(220, 38, 38, 0.88);
-      border: 3px solid #fca5a5;
-      color: #fff;
-      font-size: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      touch-action: none;
-    }
-
-    /* Результат рейда */
-    #screen-result {
-      background: rgba(0, 0, 0, 0.8);
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      z-index: 40;
-    }
-
-    .result-box {
-      width: 100%;
-      max-width: 320px;
-      background: #151b24;
-      border: 2px solid #10b981;
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-    }
-
-    .result-stats {
-      background: #0b0e11;
-      border: 1px solid #2a3342;
-      border-radius: 8px;
-      padding: 8px;
-      margin: 10px 0;
-      font-size: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .result-stats div { display: flex; justify-content: space-between; }
-
-    #toast {
-      position: fixed;
-      top: 48px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid #f59e0b;
-      color: #fde68a;
-      padding: 5px 12px;
-      border-radius: 8px;
-      font-size: 11px;
-      font-weight: 800;
-      z-index: 100;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.15s ease;
-      max-width: 92vw;
-      text-align: center;
-    }
-
-    #toast.show { opacity: 1; }
-
-    #debug-err {
-      display: none;
-      position: fixed;
-      bottom: 4px;
-      left: 4px;
-      right: 4px;
-      background: rgba(127, 29, 29, 0.95);
-      color: #fecaca;
-      font-size: 10px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      z-index: 9999;
-      pointer-events: none;
-    }
-  </style>
-</head>
-<body>
-
-  <div id="toast"></div>
-  <div id="debug-err"></div>
-
-  <!-- ================= ЛОББИ ================= -->
-  <section id="screen-lobby" class="screen active">
-    <header class="topbar">
-      <div class="profile">
-        <div class="avatar">🪖</div>
-        <div class="profile-info">
-          <div class="profile-label">ОПЕРАТОР</div>
-          <div class="profile-stats">
-            <span>УР. <span id="ui-level">1</span></span>
-            <span class="xp-badge">XP <span id="ui-xp">0</span></span>
-          </div>
-        </div>
-      </div>
-      <div class="top-right">
-        <div class="cash-box">
-          <div class="cash-label">METRO CASH</div>
-          <div class="cash-val">$<span id="ui-cash">500</span></div>
-        </div>
-        <button id="btn-sound" class="icon-btn" type="button" onclick="window.toggleSound()" aria-label="Звук">🔊</button>
-      </div>
-    </header>
-
-    <nav class="tabs">
-      <button id="tab-deploy" class="tab-btn active" type="button" onclick="window.switchTab('deploy')">⚔️ ВЫСАДКА</button>
-      <button id="tab-shop" class="tab-btn" type="button" onclick="window.switchTab('shop')">🛒 МАГАЗИН</button>
-      <button id="tab-stash" class="tab-btn" type="button" onclick="window.switchTab('stash')">🎒 СКЛАД</button>
-    </nav>
-
-    <!-- ВЫСАДКА -->
-    <div id="panel-deploy" class="tab-panel active">
-      <div class="deploy-wrap">
-        <div class="eq-strip">
-          <span>Оружие: <b id="eq-weapon">ПМ</b></span>
-          <span>Броня: <b id="eq-armor">Нет</b></span>
-          <span>Аптечки: <b id="eq-meds" style="color:#34d399">2</b></span>
-          <span>Склад: <b id="eq-stash" style="color:#fbbf24">$0</b></span>
-        </div>
-
-        <div class="map-row">
-          <button id="map-blockade" class="map-card selected" type="button" onclick="window.selectMap('blockade')">
-            <div class="map-title" style="color:#fbbf24">Старая блокада</div>
-            <div class="map-sub">
-              <span>Сложность: Норм</span>
-              <span>Босс: 1</span>
-            </div>
-          </button>
-          <button id="map-base" class="map-card hard" type="button" onclick="window.selectMap('base')">
-            <div class="map-title" style="color:#f87171">Заброшенная база</div>
-            <div class="map-sub">
-              <span>Сложность: Хард</span>
-              <span>+Лут</span>
-            </div>
-          </button>
-        </div>
-
-        <button id="btn-play" class="btn-play" type="button" onclick="window.startRaid()">⚔️ В БОЙ</button>
-      </div>
-    </div>
-
-    <!-- МАГАЗИН -->
-    <div id="panel-shop" class="tab-panel">
-      <div class="subtabs">
-        <button id="sub-weapons" class="subtab-btn active" type="button" onclick="window.renderShop('weapons')">Оружие</button>
-        <button id="sub-armor" class="subtab-btn" type="button" onclick="window.renderShop('armor')">Броня</button>
-        <button id="sub-meds" class="subtab-btn" type="button" onclick="window.renderShop('meds')">Аптечки</button>
-      </div>
-      <div id="shop-grid" class="scroll-grid"></div>
-    </div>
-
-    <!-- СКЛАД -->
-    <div id="panel-stash" class="tab-panel">
-      <div id="sell-all-bar" class="sell-all-bar">
-        <span>Всего трофеев: <b style="color:#34d399">$<span id="stash-total">0</span></b></span>
-        <button class="item-btn sell" style="width:auto;padding:4px 10px" type="button" onclick="window.sellAllLoot()">ПРОДАТЬ ВСЁ</button>
-      </div>
-      <div id="stash-grid" class="scroll-grid"></div>
-    </div>
-  </section>
-
-  <!-- ================= БОЕВОЙ ЭКРАН ================= -->
-  <section id="screen-game" class="screen">
-    <canvas id="gameCanvas"></canvas>
-
-    <div class="hud-top">
-      <div class="hud-card">
-        <div class="hud-row"><span>HP</span><span id="hud-hp-txt">100/100</span></div>
-        <div class="hp-track"><div id="hud-hp-bar" class="hp-fill"></div></div>
-        <div class="hud-row">
-          <span id="hud-weapon" style="color:#fbbf24">ПМ</span>
-          <span id="hud-ammo">12/12</span>
-        </div>
-        <div class="hud-row" style="margin-top:2px;color:#94a3b8">
-          <span>Лут: <b id="hud-loot" style="color:#34d399">$0</b></span>
-          <span>Броня: <b id="hud-armor" style="color:#38bdf8">0%</b></span>
-        </div>
-      </div>
-
-      <div class="hud-center">
-        <div id="hud-timer" class="timer-pill">04:00</div>
-        <div id="boss-hud" class="boss-bar-wrap">
-          <div class="hud-row" style="color:#fca5a5">
-            <span>☠️ БОСС</span>
-            <span id="boss-hp-txt">0/0</span>
-          </div>
-          <div class="boss-track"><div id="boss-hp-bar" class="boss-fill"></div></div>
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <canvas id="minimap" width="96" height="96"></canvas>
-        <button class="hud-exit-btn" type="button" onclick="window.exitRaid()">↩ В лобби</button>
-      </div>
-    </div>
-
-    <div id="evac-banner">
-      <div style="font-size:9px;font-weight:800;color:#6ee7b7">ЭВАКУАЦИЯ ЧЕРЕЗ</div>
-      <div id="evac-timer" style="font-size:16px;font-weight:900;color:#fff">3.5с</div>
-    </div>
-
-    <div id="joy-base"><div id="joy-knob"></div></div>
-
-    <div class="controls-right">
-      <div class="action-col">
-        <button id="btn-loot" class="ctrl-btn loot" type="button" onclick="window.openCrate()">📦 ОТКРЫТЬ</button>
-        <div style="display:flex;gap:6px">
-          <button class="ctrl-btn med" type="button" onclick="window.useMed()">
-            <span>➕</span>
-            <span id="hud-meds" style="font-size:9px">2</span>
-          </button>
-          <button class="ctrl-btn" type="button" onclick="window.reloadWeapon()">🔄</button>
-        </div>
-      </div>
-      <button id="btn-fire" type="button">🔥</button>
-    </div>
-  </section>
-
-  <!-- ================= РЕЗУЛЬТАТ РЕЙДА ================= -->
-  <section id="screen-result" class="screen">
-    <div id="result-box" class="result-box">
-      <div id="res-icon" style="font-size:34px">🚁</div>
-      <h2 id="
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Пустошь — выживание</title>
+<meta name="claude:search" content="Мобильная 3D-игра на выживание от первого лица в духе Rust. Игрок добывает ресурсы, крафтит, строит стены, охотится и сражается с другими в лобби по коду. Простая низкополигональная графика, сенсорное управление.">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{--rust:#c4572b;--ink:#1d201a;--bone:#e8e2d0;color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit;margin:0;-webkit-user-select:none;user-select:none;touch-action:none}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--bone);font:15px 'Russo One',system-ui,sans-serif}
+body{position:relative}#app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}canvas,.ui{position:absolute}canvas{left:0;top:0}.ui{z-index:2}
+button,input{font:inherit;color:var(--bone);background:#23271fd0;border:2px solid #8a876c;border-radius:6px;padding:9px}button:active{background:var(--rust);transform:scale(.93)}
+input{width:100%;user-select:text;touch-action:auto}
+#menu{inset:0;background:var(--ink);z-index:5;overflow:auto;padding:20px 8vw;touch-action:pan-y}
+#menu *{touch-action:pan-y}#menu h1{font-size:40px;font-weight:400;color:var(--rust);margin-bottom:10px}
+#browse,#wait,#list{display:flex;flex-direction:column;gap:8px;margin-top:8px}#who{white-space:pre-line;line-height:1.7}.main{background:var(--rust);font-size:18px}
+#stats{left:10px;top:8px;font-size:12px;line-height:1.4;white-space:pre-line;text-shadow:0 1px 2px #000;pointer-events:none}
+#msg{left:0;right:0;top:30%;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;background:var(--bone);border-radius:3px}
+#comp{left:40%;right:40%;top:6px;text-align:center;background:#0006}
+#bars{right:58px;top:8px;pointer-events:none}.bar{width:128px;height:16px;background:#0008;margin-bottom:2px;position:relative;font-size:11px;line-height:16px}.bar i{position:absolute;inset:0 auto 0 0}.bar b{position:relative;font-weight:400;padding-left:4px}
+#feed{right:8px;top:66px;text-align:right;font-size:12px;pointer-events:none}#feed p{background:#4d6a2acc;padding:1px 7px;margin-bottom:2px}
+#joy{left:28px;bottom:22px;width:120px;height:120px;border-radius:50%;border:2px solid #fff6;background:#0003}#knob{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:#fff8}
+#hot{left:165px;right:245px;bottom:6px;display:flex;justify-content:center;gap:3px;pointer-events:none}#hot button{pointer-events:auto;flex:1;min-width:0;max-width:52px;height:46px;padding:0;font-size:9px;overflow:hidden}#hot .on{border-color:var(--rust);background:#c4572bdd}
+#hot.build{display:grid;grid-template-columns:repeat(5,1fr)}#hot.build button{max-width:none;height:40px}
+#acts button{position:absolute;z-index:3;width:58px;height:58px;border-radius:50%;padding:0;font-size:23px;line-height:1}
+#bh{right:22px;bottom:52px;width:86px!important;height:86px!important;font-size:36px!important;background:#c4572bbb}
+#bj{right:30px;bottom:148px}#bb{right:118px;bottom:14px}#bc{right:122px;bottom:82px}#be{right:184px;bottom:14px}#bu{right:102px;bottom:150px}#bx{right:8px;top:8px;width:42px!important;height:42px!important;font-size:16px!important}
+#craft{left:5%;right:5%;top:8%;max-height:84%;overflow:auto;display:none;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--ink);padding:10px;border:2px solid var(--rust);z-index:4;font-size:12px}
+#craft canvas{position:static;grid-column:1/-1;justify-self:center;height:min(250px,55vh)}
+#dead{inset:0;background:#3a0d08ee;display:none;flex-direction:column;justify-content:center;gap:12px;padding:0 20%;z-index:6;font-size:28px}
+#red{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(transparent 45%,#b0120acc);z-index:1}
+#goal{left:25%;right:25%;top:34px;text-align:center;font-size:12px;color:#ffd58a;text-shadow:0 1px 2px #000;pointer-events:none}#aim{left:0;right:0;top:56%;text-align:center;font-size:12px;text-shadow:0 1px 2px #000;pointer-events:none}
+</style></head><body><div id="app">
+<div id="menu" class="ui"><h1>Пустошь</h1><input id="nick" maxlength="12" placeholder="Твой ник">
+<div id="browse"><p>Открытые лобби</p><div id="list">Подключаюсь…</div><input id="code" maxlength="16" placeholder="Название нового лобби (латиницей)"><button id="mk" class="main">Создать лобби</button><button id="solo">Играть одному</button><label>Чувствительность камеры<input id="sens" type="range" min="3" max="12" value="6"></label><button id="gfx">Графика: красивая</button><button id="wipe">Стереть сохранение</button></div>
+<div id="wait" hidden><p id="title"></p><p id="who"></p><button id="go" class="main">Начать игру</button><button id="back">Выйти из лобби</button><p>Для игры поверни телефон горизонтально, верхом влево.</p></div></div>
+<div id="stats" class="ui"></div><div id="msg" class="ui"></div><div id="cross" class="ui"></div>
+<div id="bars" class="ui"></div><div id="comp" class="ui"></div><div id="hot" class="ui"></div>
+<div id="goal" class="ui"></div><div id="aim" class="ui"></div><div id="feed" class="ui"></div><div id="dead" class="ui">Ты мёртв<button id="r1">Возродиться на пляже</button><button id="r2">Возродиться у спальника</button></div>
+<div id="red"></div><div id="joy" class="ui"><div id="knob"></div></div>
+<div id="acts"><button id="bh">✊</button><button id="bj">⤒</button><button id="bb">🔨</button><button id="bc">🎒</button><button id="be">🍖</button><button id="bu">💧</button><button id="bx">✕</button></div>
+<div id="craft" class="ui"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), T=THREE;
+const R=new T.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));$('app').prepend(R.domElement);
+const S=new T.Scene(), C=new T.PerspectiveCamera(68,1,.1,220);
+S.add(C);C.rotation.order='YXZ';S.background=new T.Color();S.fog=new T.Fog(0,30,130);
+let rot=false;
+function size(){const w=document.body.clientWidth,h=document.body.clientHeight;rot=$('menu').style.display=='none'&&h>w;const W=rot?h:w,V=rot?w:h,a=$('app').style;a.width=W+'px';a.height=V+'px';a.transformOrigin='0 0';a.transform=rot?`translateX(${w}px) rotate(90deg)`:'';R.setSize(W,V);C.aspect=W/V;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const sun=new T.DirectionalLight(0xfff0d0,1),amb=new T.HemisphereLight(0xbfd4e0,0x4a4030,.6);S.add(sun,amb);
+const TC={};
+function tex(kind,rx=1,ry=1){const key=kind+rx+','+ry;if(TC[key])return TC[key];
+ const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=Math.random;
+ const f=(a,b,w,h,v)=>{x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(a,b,w,h)};f(0,0,64,64,232);
+ for(let i=0;i<700;i++)f(q()*64,q()*64,kind=='plank'?9:2,kind=='bark'?10:kind=='grass'?5:kind=='plank'?1:2,175+q()*80|0);
+ if(kind=='plank')for(let y=0;y<64;y+=16){f(0,y,64,2,115);f(4,y+7,3,3,100);f(56,y+7,3,3,100)}
+ if(kind=='brick')for(let y=0;y<64;y+=16){f(0,y,64,2,135);f(y%32/2+8,y,2,16,135);f(y%32/2+40,y,2,16,135)}
+ if(kind=='bark')for(let i=0;i<64;i+=9)f(i,0,2,64,140);
+ if(kind=='rust')for(let i=0;i<16;i++)f(q()*60,q()*60,3+q()*10,3+q()*8,140+q()*50|0);
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return TC[key]=t}
+const KIND={bark:[0x5d4030,0x6b472e,0x4a3020,0x7a5232],plank:[0x96713f,0x7d5c34,0x7a5a30,0x8a6238],brick:[0x8b8a84,0x77746a,0x55524a],rust:[0x8a4b32,0xa4532c,0x2f6188,0x56616a,0x55663a,0x3f6b35],grass:[0x3f5c33,0x4b6b3a]};
+const mat=c=>new T.MeshLambertMaterial({color:c,map:tex(Object.keys(KIND).find(k=>KIND[k].includes(c))||'noise')});
+function mesh(g,c,x=0,y=0,z=0,p=S){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d), cone=(r,h,n)=>new T.ConeGeometry(r,h,n);
+// общий seed: у всех в лобби одна карта
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const M={x:42,z:-42},clamp=v=>Math.max(0,Math.min(1,v));
+function H(x,z){const d=Math.hypot(x,z),hill=(a,b,h,w)=>h*Math.exp(-((x-a)**2+(z-b)**2)/w);
+ let h=2.5+2.6*Math.sin(x*.06)*Math.cos(z*.05)+1.4*Math.sin(x*.11+z*.09)+.3*Math.sin(x*.4)*Math.sin(z*.37)+hill(-35,30,9,420)+hill(-30,-45,12,380)+hill(40,45,7,300);
+ h=Math.max(.2,h)*clamp((86-d)/22)-Math.max(0,d-86)*.3;const m=clamp((24-Math.hypot(x-M.x,z-M.z))/9);return h*(1-m)+2*m}
+function relief(w,l,nx,nz,ox,up,color){const g=new T.PlaneGeometry(w,l,nx,nz);g.rotateX(-Math.PI/2);const p=g.attributes.position,c=[],col=new T.Color();
+ for(let i=0;i<p.count;i++){const x=p.getX(i)+ox,z=p.getZ(i),h=H(x,z);p.setXYZ(i,x,h+up,z);col.set(color||(h<.7?0xb8a574:h>8?0x85857c:h>6?0x6d6f4c:0x66793c));col.offsetHSL(0,0,(Math.sin(x*1.7+z*2.3)*Math.sin(x*.21-z*.33))*.05);c.push(col.r,col.g,col.b)}
+ g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:tex(color?'noise':'grass',w/4,l/4)}));m.receiveShadow=true;S.add(m);return m}
+const ground=relief(190,190,95,95,0,0);relief(5,150,1,75,14,.12,0x57544c);
+const water=mesh(new T.CircleGeometry(400,48),0x3f7a92,0,-.4);water.rotation.x=-Math.PI/2;water.material.map=tex('noise',90,90);
+for(let i=0;i<22;i++){const a=i/22*6.28,h=18+rnd()*24,x=Math.cos(a)*125,z=Math.sin(a)*125;mesh(cone(20,h,7),0x56604f,x,h/2-3,z);mesh(cone(6,h*.3,7),0xdde3e4,x,h*.85-2.9,z)}
+for(const[x,z,w,h,d]of[[-9,0,1,5,16],[0,-9,18,3,1],[9,4,1,7,6],[-4,8,7,2,1]])mesh(box(w,h,d),0x77746a,M.x+x,2+h/2,M.z+z);
+mesh(new T.CylinderGeometry(2,2,11,10),0x8a4b32,M.x+4,7.5,M.z-3);
+const tuft=new T.InstancedMesh(cone(.13,.6,3),mat(0x7f9445),3000),o3=new T.Object3D();
+for(let i=0;i<3000;i++){const x=rnd()*150-75,z=rnd()*150-75,h=H(x,z),v=h>.7&&h<8&&Math.abs(x-14)>3?.5+rnd():0;o3.position.set(x,h+.2,z);o3.scale.setScalar(v);o3.rotation.y=rnd()*3;o3.updateMatrix();tuft.setMatrixAt(i,o3.matrix)}S.add(tuft);
+const clouds=[];for(let i=0;i<14;i++){const c=mesh(new T.DodecahedronGeometry(6),0xe6e6e0,rnd()*240-120,48+rnd()*8,rnd()*240-120);c.scale.set(1.8,.35,1);c.material.fog=false;clouds.push(c)}
+const orb=mesh(new T.SphereGeometry(5,12,8),0xffe9a8);orb.material.fog=false;orb.material.emissive.set(0xffd070);
+const sg=new T.BufferGeometry(),sp=[];for(let i=0;i<300;i++){const a=rnd()*6.28,e=.15+rnd()*1.3;sp.push(Math.cos(a)*Math.cos(e)*190,Math.sin(e)*190,Math.sin(a)*Math.cos(e)*190)}
+sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));const stars=new T.Points(sg,new T.PointsMaterial({color:0xffffff,size:1,fog:false}));S.add(stars);
+R.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.002;Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,far:100});S.add(sun.target);
+const nodes=[];
+function node(type){
+ const g=new T.Group();let x,z;do{x=rnd()*150-75;z=rnd()*150-75}while(Math.hypot(x,z)<6);
+ g.position.set(x,0,z);
+ if(type=='crate'){g.position.set(M.x+rnd()*12-6,0,M.z+rnd()*12-6);mesh(box(1.2,.8,.8),0x55663a,0,.4,0,g);mesh(box(1.25,.1,.85),0xc9b458,0,.55,0,g)}
+ else if(type=='barrel'){g.position.x=14+(rnd()<.5?-4:4);mesh(new T.CylinderGeometry(.45,.45,1.2,10),0x2f6188,0,.6,0,g);mesh(new T.CylinderGeometry(.47,.47,.15,10),0xa4532c,0,.8,0,g)}
+ else if(type=='wood'){mesh(new T.CylinderGeometry(.25,.4,3,6),0x5d4030,0,1.5,0,g);mesh(cone(1.8,3,7),0x3f5c33,0,4,0,g);mesh(cone(1.3,2.4,7),0x4b6b3a,0,5.3,0,g)}
+ else{const m=mesh(new T.DodecahedronGeometry(1),type=='stone'?0x8a8c88:type=='metal'?0x8a5a44:type=='sulfur'?0xd3c23a:0x9aa06a,0,.6,0,g);m.rotation.set(rnd(),rnd(),0)}
+ g.position.y=H(g.position.x,g.position.z)-.1;S.add(g);const max=type=='crate'?1:type=='barrel'?3:6;nodes.push({g,type,max,hp:max,back:0});
+}
+for(let i=0;i<70;i++)node('wood');for(let i=0;i<30;i++)node('stone');for(let i=0;i<14;i++)node('metal');for(let i=0;i<14;i++)node('food');for(let i=0;i<16;i++)node('barrel');for(let i=0;i<6;i++)node('crate');for(let i=0;i<14;i++)node('sulfur');
+const boars=[];
+for(let i=0;i<6;i++){const g=new T.Group();mesh(box(.7,.7,1.3),0x4a3426,0,.65,0,g);mesh(box(.45,.45,.5),0x3a281d,0,.75,-.85,g);
+ for(const x of[-.25,.25])for(const z of[-.45,.45])mesh(box(.15,.4,.15),0x2a1c14,x,.2,z,g);
+ g.position.set(rnd()*120-60,0,rnd()*120-60);g.position.y=H(g.position.x,g.position.z);legs(g,g.children.slice(2));S.add(g);boars.push({g,hp:40,a:rnd()*6,back:0,bite:0})}
+// инвентарь
+const inv={wood:0,stone:0,metal:0,food:1,cloth:0,frag:0,scrap:0,ammo:0,sulfur:0,boom:0};
+const names={wood:'дерево',stone:'камень',metal:'руда',food:'еда',cloth:'ткань',frag:'металл',scrap:'скрап',ammo:'патроны',sulfur:'сера',boom:'заряды'};
+const items={rock:{n:'Камень',d:12,r:2.8,g:1},axe:{n:'Топор',d:20,r:3,g:3},pick:{n:'Кирка',d:18,r:3,g:3},spear:{n:'Копьё',d:34,r:4,g:1},bow:{n:'Лук',d:28,r:40,g:0,gun:1},ham:{n:'Киянка',d:10,r:3,g:1},rev:{n:'Револьвер',d:35,r:55,gun:1,ammo:1},rifle:{n:'Автомат',d:30,r:90,gun:1,ammo:1},boom:{n:'Заряд',d:700,r:4,gun:1}};
+let bench=null,tc=null,dk=0;
+let thirst=100,bag=null,furn=null,firing=false,hotSig='';
+const own=['rock'];let cur=0,hp=100,hunger=100,kills=0,hand;
+function held(){if(hand)C.remove(hand);hand=new T.Group();C.add(hand);const k=own[cur];
+ if(k=='rock')mesh(new T.DodecahedronGeometry(.13),0x80827c,0,0,0,hand);
+ else if(k=='bow'){const m=mesh(new T.TorusGeometry(.3,.02,4,12,Math.PI),0x7a5232,0,0,0,hand);m.rotation.z=-Math.PI/2}
+ else{mesh(box(.04,k=='spear'?1.2:.6,.04),0x6b472e,0,0,0,hand);
+  if(k=='axe')mesh(box(.22,.14,.05),0x9a9c98,-.09,.26,0,hand);
+  if(k=='pick')mesh(box(.4,.07,.05),0x9a9c98,0,.28,0,hand);
+  if(k=='spear'){mesh(cone(.05,.2,5),0xb0b2ae,0,.7,0,hand);hand.rotation.x=-1.2}}
+ if(k=='ham'){mesh(box(.05,.5,.05),0x6b472e,0,0,0,hand);mesh(box(.24,.13,.13),0x8a6238,0,.25,0,hand)}
+ if(k=='rev'||k=='rifle'){const l=k=='rev'?.3:.7;mesh(box(.07,.09,l),0x3b3d3e,0,0,0,hand);mesh(box(.06,.18,.08),0x6b472e,0,-.12,l/3,hand);if(k=='rifle')mesh(box(.05,.22,.1),0x8a4b32,0,-.14,-.08,hand)}
+ if(k=='boom')mesh(box(.22,.16,.12),0xa8321f,0,0,0,hand);
+ mesh(box(.1,.1,.55),0xc99a74,.02,-.1,.32,hand);hand.traverse(m=>m.castShadow=false);hand.userData.r=hand.rotation.x;
+ hand.position.set(.35,-.3,-.6)}
+held();
+let tm;function say(t){$('msg').textContent=t;clearTimeout(tm);tm=setTimeout(()=>$('msg').textContent='',1800)}
+function hud(){$('stats').textContent=Object.keys(inv).filter(k=>inv[k]).map(k=>names[k]+' '+inv[k]).join('\n')+`\nв лобби ${1+others.size}, убийств ${kills}`;
+ $('bars').innerHTML=[['Здоровье',hp,'#6f9a34'],['Вода',thirst,'#3b7fb0'],['Еда',hunger,'#b8722c']].map(([n,v,c])=>`<div class="bar"><i style="width:${v}%;background:${c}"></i><b>${n} ${Math.ceil(v)}</b></div>`).join('');
+ const sig=build?'b'+sel:own.join()+cur;if(sig!=hotSig){hotSig=sig;const h=$('hot');h.textContent='';h.className=build?'ui build':'ui';(build?PIECES.map(p=>p[1]):own.map(k=>items[k].n)).forEach((n,i)=>{const e=document.createElement('button');e.textContent=n;if(i==(build?sel:cur))e.className='on';e.onpointerdown=()=>{if(build){sel=i;say(cost(PIECES[i][2]))}else{cur=i;held()}hud()};h.append(e)})}}
+const recipes=[['axe','Топор',{wood:30,stone:15}],['pick','Кирка',{wood:30,stone:20}],['ham','Киянка',{wood:20}],['spear','Копьё',{wood:50}],['bow','Лук',{wood:60,cloth:2}],['rev','Револьвер',{frag:25,scrap:30}],['rifle','Автомат',{frag:60,wood:50,scrap:90}],['ammo','8 патронов',{frag:5,stone:5}],['c4','Взрывчатка (у верстака)',{sulfur:40,frag:10}],['frag','Переплавить в металл (у печки)',{metal:10,wood:10}]];
+const PIECES=[[0,'Фундамент',{wood:50}],[1,'Стена',{wood:40}],[2,'Окно',{wood:35}],[3,'Дверь',{wood:60}],[5,'Пол',{wood:35}],[6,'Лестница',{wood:40}],['furn','Печка',{stone:50,wood:20}],['tc','Шкаф',{wood:100}],['bench','Верстак',{wood:150,scrap:20}],['bag','Спальник',{cloth:3}]];
+let build=false,sel=0,ghost=null,gkey='';
+const ghostMat=new T.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false});
+const cost=c=>Object.entries(c).map(([k,v])=>names[k]+' '+v).join(', '),lack=c=>Object.entries(c).some(([k,v])=>inv[k]<v),near=m=>m&&Math.hypot(C.position.x-m.position.x,C.position.z-m.position.z)<5;
+function panel(list){const c=$('craft');c.textContent='';c.style.display='grid';
+ for(const[id,n,k]of list){const e=document.createElement('button');e.textContent=n+': '+cost(k);if(lack(k))e.style.opacity=.5;e.onclick=()=>make(id,n,k);c.append(e)}
+ const x=document.createElement('button');x.textContent='Закрыть';x.onclick=()=>c.style.display='none';c.append(x)}
+function make(id,n,k){if(dead)return;if(items[id]&&own.includes(id))return say('Уже есть');if(lack(k))return say('Не хватает ресурсов');
+ if(id=='frag'&&!near(furn))return say('Подойди к своей печке');if(['rev','rifle','c4'].includes(id)&&!near(bench))return say('Нужен верстак рядом');
+ for(const i in k)inv[i]-=k[i];
+ if(items[id]){own.push(id);cur=own.length-1;held()}else if(id=='ammo')inv.ammo+=8;else if(id=='frag')inv.frag+=10;else{inv.boom++;if(!own.includes('boom'))own.push('boom')}
+ $('craft').style.display='none';say('Готово: '+n);hud()}
+function aim(id,c){const p=C.position,f=p.y-1.7,fx=p.x-Math.sin(yaw)*3,fz=p.z-Math.cos(yaw)*3,a=Math.round(yaw/(Math.PI/2))*Math.PI/2,g=v=>Math.round(v/3)*3,h=v=>g(v-1.5)+1.5,q=v=>Math.round(v*100)/100;
+ const all=allWalls().map(w=>w.d),best=(l,t)=>l.sort((m,n)=>Math.abs(m-t)-Math.abs(n-t))[0],by=(x,z,d)=>Math.abs(d[0]-x)+Math.abs(d[2]-z);
+ let x=g(fx),z=g(fz),y,err='';
+ if(id===0){const n=all.find(d=>d[4]==0&&by(x,z,d)==3);y=n?n[1]:q(H(x,z)+.4)}
+ else if(id>0&&id<4){if(Math.abs(Math.sin(a))<.5)z=h(fz);else x=h(fx);y=best(all.filter(d=>(d[4]==0||d[4]==5)&&by(x,z,d)==1.5).map(d=>d[1]),f+(pitch>.3?2.8:0));if(y==null)err='Нужен фундамент или пол'}
+ else if(id==5){y=best(all.flatMap(d=>d[4]>0&&d[4]<5&&by(x,z,d)==1.5?[q(d[1]+2.8)]:d[4]==5&&by(x,z,d)==3?[d[1]]:[]),f+2.8);if(y==null)err='Нужна стена под полом'}
+ else if(id==6){y=best(all.filter(d=>(d[4]==0||d[4]==5)&&by(x,z,d)==0).map(d=>d[1]),f);if(y==null)err='Ставь на фундамент или пол'}
+ else{x=q(fx);z=q(fz);y=q(floorAt(x,z,f+.5))}
+ if(y==null)y=q(Math.max(H(x,z),f));
+ const cat=t=>t>0&&t<5?1:t;
+ if(typeof id=='number'&&all.some(d=>d[0]==x&&d[2]==z&&Math.abs(d[1]-y)<1&&cat(d[4])==cat(id)))err='Тут уже занято';
+ if([...others.values()].some(o=>o.tc&&Math.hypot(o.tc[0]-x,o.tc[1]-z)<12))err='Чужой шкаф: строить нельзя';
+ if(myWalls.length>=40&&typeof id=='number')err='Лимит: 40 деталей';
+ if(lack(c))err='Нужно: '+cost(c);
+ return{d:[x,y,z,id==0||id==5?0:a,id,0],err}}
+function place(){if(dead)return;const[id,n,c]=PIECES[sel],p=aim(id,c);if(p.err)return say(p.err);for(const k in c)inv[k]-=c[k];const[x,y,z]=p.d,put=(o,m)=>{if(o)S.remove(o);return m};
+ if(id===0&&Math.abs(C.position.x-x)<1.8&&Math.abs(C.position.z-z)<1.8)C.position.y=Math.max(C.position.y,y+1.7);
+ if(typeof id=='number')myWalls.push(wall(p.d));
+ else if(id=='furn'){furn=put(furn,mesh(new T.CylinderGeometry(.6,.8,1.4,7),0x6a6862,x,y+.7,z));mesh(box(.4,.3,.1),0xff8a2a,0,-.3,.75,furn)}
+ else if(id=='tc')tc=put(tc,mesh(box(1,1.6,.6),0x7a5a30,x,y+.8,z));
+ else if(id=='bench')bench=put(bench,mesh(box(1.8,1,.8),0x56616a,x,y+.5,z));
+ else bag=put(bag,mesh(box(.9,.15,1.9),0x7a3b2e,x,y+.1,z));
+ burst(new T.Vector3(x,y+1,z),0xb98a4e,14);say('Поставлено: '+n);hud()}
+// стены и другие игроки
+const others=new Map(),myWalls=[];
+function wall(d,gh){const[x,y,z,a,t,q]=d,g=new T.Group(),c=q?0x8b8a84:0x96713f;g.position.set(x,y,z);g.rotation.y=a;
+ const p=(w,h,l,px,py,pz=0,col=c)=>mesh(box(w,h,l),col,px,py,pz,g);
+ if(t==0)p(3,3,3,0,-1.5,0,q?0x77746a:0x7a5a30);
+ else if(t==1)p(3,2.8,.24,0,1.4);
+ else if(t<5){for(const i of[-1.05
